@@ -51,6 +51,37 @@ Use `--observation-end YYYY-MM-DD` for a historical snapshot. The cutoff include
 
 With `--store`, the run receipt goes to standard error so that you can redirect standard output to a JSON, HTML or Markdown file.
 
+## Compare two observation dates
+
+[Open the sample comparison](https://mekala27-45.github.io/cohortgrid/changes.html)
+
+Week 1 retention rose from 71 of 94 users on February 1 to 87 of 112 on February 12.
+All **+2.15 percentage points** came from the January 26 cohort completing Week 1.
+Sixteen of its 18 users returned. The earlier cohorts kept the same counts.
+
+```bash
+PYTHONPATH=src python -m cohortgrid compare --demo --before 2026-02-01 --after 2026-02-12 --format html > changes.html
+PYTHONPATH=src python -m cohortgrid compare examples/events.csv --before 2026-01-18 --after 2026-02-01 --format json
+```
+
+Supply one event file or use `--demo` for the full dashboard sample.
+Both dates are inclusive. The command rebuilds each snapshot independently.
+It compares up to 12 periods, weekly by default or monthly with `--grain monthly`.
+Markdown is the default output. The offline HTML and JSON reports also use
+only aggregate counts and cohort dates.
+
+Each period separates newly completed cohorts from revisions to earlier cohorts.
+A later signup can move a user previously grouped by first activity. An earlier
+cohort can even disappear. A flat overall rate can hide offsetting changes.
+If either date lacks eligible users, the JSON rate for that date and the
+percentage-point changes are `null`. A completed period with no returns has rate zero.
+
+For each group of changed cohorts, the contribution in percentage points is
+`100 × (change in returning users − earlier rate × change in eligible users) / later eligible users`.
+The earlier rate is a fraction. The contributions add to the change in the
+pooled rate before rounding. This describes a change in the observed counts.
+It cannot distinguish delayed ingestion from activity using only event dates.
+
 ## Confidence intervals
 
 Use `--intervals` on either command to see the counts behind each estimate.
@@ -99,7 +130,8 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 - `export.py` renders Markdown, HTML, and JSON from one report model.
 - `evaluate.py` checks labeled cases with hand worked expected values.
 - `sample.py` builds deterministic sample data for the demo and tests.
-- `cli.py` exposes demo, analyze, and evaluate commands.
+- `compare.py` attributes changes in completed periods to new and revised cohorts.
+- `cli.py` exposes demo, analyze, compare, and evaluate commands.
 
 ## Design decisions
 
@@ -120,7 +152,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 
 - Revenue and expansion retention beside user retention.
 - Cohort comparison against a baseline period with significance checks.
-- Scheduled snapshot comparison across observation dates.
+- Schedule recurring comparisons and store their aggregate results.
 
 ## License
 

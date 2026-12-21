@@ -6,12 +6,15 @@ from datetime import date
 from pathlib import Path
 
 from cohortgrid.cohorts import build
+from cohortgrid.compare import compare
+from cohortgrid.comparison_report import render_comparison
 from cohortgrid.export import to_html
 from cohortgrid.sample import sample_events
 
 
 OUTPUT = Path(__file__).resolve().parents[1] / "docs" / "data.js"
 REPORT = OUTPUT.with_name("report.html")
+CHANGES = OUTPUT.with_name("changes.html")
 END = date(2026, 2, 12)
 
 
@@ -57,6 +60,12 @@ def render_report():
     return to_html(report)
 
 
+def render_changes():
+    snapshots = compare(sample_events(), date(2026, 2, 1), END)
+    return render_comparison(snapshots, "html")
+
+
 if __name__ == "__main__":
     OUTPUT.write_text(render(), encoding="utf-8", newline="\n")
     REPORT.write_text(render_report(), encoding="utf-8", newline="\n")
+    CHANGES.write_text(render_changes(), encoding="utf-8", newline="\n")
