@@ -9,6 +9,18 @@ class Event:
     event_type: str = "active"
     segment: str = "all"
 
+
+def event_order(event: Event, signup_event: str = "signup"):
+    """Break same-day ties without relying on the order of the source rows."""
+    return (
+        event.day,
+        event.user_id,
+        event.event_type != signup_event,
+        event.segment,
+        event.event_type,
+    )
+
+
 @dataclass
 class Cell:
     cohort: str

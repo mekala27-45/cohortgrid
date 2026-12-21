@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from .models import Event
+from .models import Event, event_order
 
 
 class IngestError(ValueError):
@@ -67,7 +67,7 @@ def validate(rows):
         raise IngestError("; ".join(errors))
     if not events:
         raise IngestError("no events")
-    return sorted(events, key=lambda e: (e.day, e.user_id)), dup
+    return sorted(events, key=event_order), dup
 
 
 def load(path):
