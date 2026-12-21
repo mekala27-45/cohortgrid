@@ -101,7 +101,18 @@ cohort can even disappear. A flat overall rate can hide offsetting changes.
 If either date lacks eligible users, the JSON rate for that date and the
 percentage-point changes are `null`. A completed period with no returns has rate zero.
 
-For each group of changed cohorts, the contribution in percentage points is
+Expand **Which cohorts changed?** to see each cohort's counts on both dates
+and its contribution to the overall change. For example, suppose one of two
+eligible users returned. Two more cohorts then complete the period, one with
+one return out of one user and one with zero out of one. The overall rate
+stays at 50% (2/4), but the two contributions are +12.50 and −12.50 points.
+
+In JSON, each period's `cohort_changes` lists only changed cohorts, ordered
+by date. Each row supplies `before` and `after` counts and rates, a
+`contribution_pp`, and a `kind` of `new`, `revised` or `removed`. A removed
+cohort has no eligible users on the later date. Its rate is `null`.
+
+For each cohort or group, the contribution in percentage points is
 `100 × (change in returning users − earlier rate × change in eligible users) / later eligible users`.
 The earlier rate is a fraction. The contributions add to the change in the
 pooled rate before rounding. This describes a change in the observed counts.

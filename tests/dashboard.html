@@ -37,6 +37,10 @@ window.onload = () => {
     assert(doc.querySelector('a[href="changes.html"]'), "comparison link");
     const week = comparison.querySelector("details[open]");
     assert(week.innerText.includes("+16 returning, +18 eligible"), "week 1 contribution");
+    const contribution = week.querySelector("tbody tr");
+    assert(contribution.querySelector("th").textContent.includes("2026-01-26"), "cohort date");
+    assert(contribution.cells[2].textContent === "16 / 18", "cohort counts");
+    assert(contribution.cells[3].textContent === "+2.15 pp", "individual effect");
     const firstChange = comparison.querySelector("summary");
     firstChange.click();
     assert(firstChange.parentElement.open, "expand the cohort changes");

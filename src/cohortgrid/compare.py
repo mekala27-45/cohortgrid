@@ -20,6 +20,10 @@ def _completed(events, cutoff, grain, max_periods):
 def _totals(cells):
     retained = sum(k for k, _ in cells.values())
     eligible = sum(n for _, n in cells.values())
+    return _measure(retained, eligible)
+
+
+def _measure(retained, eligible):
     return {
         "retained": retained,
         "eligible": eligible,
@@ -37,30 +41,42 @@ def _period(index, old, new):
         # numerators keep exactly offsetting changes visible even at zero net.
         return 100 * (dk * n0 - k0 * dn) / (n0 * n1) if n0 and n1 else None
 
-    def contribution(cohorts):
-        dk = dn = 0
-        for cohort in cohorts:
-            old_k, old_n = old.get(cohort, (0, 0))
-            new_k, new_n = new.get(cohort, (0, 0))
-            dk += new_k - old_k
-            dn += new_n - old_n
+    # Count changes at the cohort level before pooling. Two newly complete
+    # cohorts can move the rate in opposite directions and cancel out.
+    changes = []
+    for name in sorted(old.keys() | new.keys()):
+        if old.get(name) == new.get(name):
+            continue
+        old_k, old_n = old.get(name, (0, 0))
+        new_k, new_n = new.get(name, (0, 0))
+        changes.append({
+            "cohort": name,
+            "kind": "new" if not old_n else "removed" if not new_n else "revised",
+            "before": _measure(old_k, old_n),
+            "after": _measure(new_k, new_n),
+            "contribution_pp": points(new_k - old_k, new_n - old_n),
+        })
+
+    def contribution(rows):
+        dk = sum(r["after"]["retained"] - r["before"]["retained"] for r in rows)
+        dn = sum(r["after"]["eligible"] - r["before"]["eligible"] for r in rows)
         return {
             "retained_delta": dk,
             "eligible_delta": dn,
             "contribution_pp": points(dk, dn),
-            "cohorts": sorted(cohorts),
+            "cohorts": [r["cohort"] for r in rows],
         }
 
     # An observed signup can move a previously active user to a later cohort.
     # Include the old cohort even if it has no members left at the second date.
-    revised = {name for name, counts in old.items() if new.get(name) != counts}
     return {
         "period_index": index,
         "before": before,
         "after": after,
         "change_pp": points(k1 - k0, n1 - n0),
-        "newly_mature": contribution(new.keys() - old.keys()),
-        "revised": contribution(revised),
+        "newly_mature": contribution([r for r in changes if r["kind"] == "new"]),
+        "revised": contribution([r for r in changes if r["kind"] != "new"]),
+        "cohort_changes": changes,
     }
 
 
