@@ -76,9 +76,20 @@ def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12
         if c.mature: by_cohort[c.cohort].append(c)
     for cohort,rows in by_cohort.items():
         rows.sort(key=lambda c:c.period_index)
+        # Mature cells for a cohort share the same denominator. Compare
+        # counts so a drop of exactly 25 percentage points always qualifies.
+        last = rows[-1]
+        if last.size < 5:
+            continue
         for a,b in zip(rows,rows[1:]):
-            if a.rate is not None and b.rate is not None and a.rate-b.rate>=0.25 and b.size>=5:
-                flags.append({"cohort":cohort,"period_index":b.period_index,"kind":"sharp_drop","from_rate":round(a.rate,4),"to_rate":round(b.rate,4)})
-        if rows and rows[-1].period_index>=2 and rows[-1].rate is not None and rows[-1].rate<0.15 and rows[-1].size>=5:
-            flags.append({"cohort":cohort,"period_index":rows[-1].period_index,"kind":"low_retention","rate":round(rows[-1].rate,4)})
+            if 100 * (a.retained - b.retained) >= 25 * b.size:
+                flags.append({
+                    "cohort": cohort, "period_index": b.period_index, "kind": "sharp_drop",
+                    "from_rate": round(a.rate, 4), "to_rate": round(b.rate, 4),
+                })
+        if last.period_index >= 2 and 100 * last.retained < 15 * last.size:
+            flags.append({
+                "cohort": cohort, "period_index": last.period_index,
+                "kind": "low_retention", "rate": round(last.rate, 4),
+            })
     return Report(grain,obs,len(first),len(events),duplicates,cells,weighted,segments,flags,sizes)
