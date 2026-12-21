@@ -3,6 +3,7 @@
 <title>Dashboard regression checks</title>
 <iframe src="index.html" width="1280" height="2200" title="CohortGrid"></iframe>
 <iframe src="report.html" width="1280" height="2200" title="Report" id="report"></iframe>
+<iframe src="changes.html" width="1280" height="2200" title="Comparison" id="changes"></iframe>
 <script>
 window.onload = () => {
   const frame = document.querySelector("iframe");
@@ -26,7 +27,17 @@ window.onload = () => {
     const plan = page.querySelector("details");
     plan.querySelector("summary").click();
     assert(plan.open && plan.innerText.includes("45 / 64"), "expanded Free segment");
+    const changes = document.getElementById("changes");
+    const comparison = changes.contentDocument;
+    assert(doc.querySelector('a[href="changes.html"]'), "comparison link");
+    const week = comparison.querySelector("details[open]");
+    assert(week.innerText.includes("+16 returning, +18 eligible"), "week 1 contribution");
+    const firstChange = comparison.querySelector("summary");
+    firstChange.click();
+    assert(firstChange.parentElement.open, "expand the cohort changes");
     for (const width of [1280, 768, 360, 320]) {
+      changes.width = width;
+      assert(comparison.documentElement.scrollWidth <= width, "comparison overflows at " + width);
       report.width = width;
       assert(page.documentElement.scrollWidth <= width, "report overflows at " + width);
       frame.width = width;

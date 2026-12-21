@@ -4,11 +4,23 @@ import sys
 from datetime import date
 
 from .cohorts import build
+from .compare import compare
+from .comparison_report import render_comparison
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
 from .sample import sample_events
 from .store import RunStore
+
+
+def _date(value):
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.isoformat() != value:
+        raise argparse.ArgumentTypeError("use YYYY-MM-DD")
+    return parsed
 
 
 def main(argv=None):
@@ -19,15 +31,32 @@ def main(argv=None):
     analyze.add_argument("path")
     analyze.add_argument("--observation-end")
     analyze.add_argument("--store")
-    for command in (demo, analyze):
+    comparison = sub.add_parser("compare", help="Explain retention changes between two dates.")
+    source = comparison.add_mutually_exclusive_group(required=True)
+    source.add_argument("path", nargs="?", help="One event file for both snapshots.")
+    source.add_argument("--demo", action="store_true", help="Use the dashboard sample.")
+    comparison.add_argument("--before", required=True, type=_date, metavar="YYYY-MM-DD")
+    comparison.add_argument("--after", required=True, type=_date, metavar="YYYY-MM-DD")
+    for command in (demo, analyze, comparison):
         command.add_argument("--grain", default="weekly", choices=["weekly", "monthly"])
         command.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
+    for command in (demo, analyze):
         command.add_argument(
             "--intervals", action="store_true",
             help="Show 95%% Wilson intervals and eligible user counts for completed periods.",
         )
     sub.add_parser("evaluate")
     args = parser.parse_args(argv)
+    if args.cmd == "compare":
+        if args.before >= args.after:
+            comparison.error("--before must be earlier than --after")
+        try:
+            events = sample_events() if args.demo else load(args.path)[0]
+            result = compare(events, args.before, args.after, grain=args.grain)
+        except (OSError, ValueError, OverflowError) as exc:
+            comparison.error(str(exc))
+        print(render_comparison(result, args.format), end="")
+        return 0
     if args.cmd == "evaluate":
         result = run_evaluation()
         print(json.dumps(result, indent=2, sort_keys=True))
