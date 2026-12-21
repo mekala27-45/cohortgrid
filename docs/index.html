@@ -1,63 +1,92 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>cohortgrid live demo</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f7fb;color:#122033}
-.hero{background:linear-gradient(135deg,#06281f,#0b6b4f 45%,#14b8a6 75%,#f59e0b);color:#fff;padding:56px 20px 84px;position:relative;overflow:hidden}
-.hero:after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.16);right:-120px;top:-180px;animation:float 7s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(24px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.wrap{max-width:1080px;margin:auto;position:relative;z-index:1}.badge{display:inline-block;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.04em}
-h1{font-size:clamp(42px,8vw,72px);margin:16px 0 8px;letter-spacing:-.04em}.sub{font-size:clamp(17px,3vw,22px);max-width:720px;line-height:1.5;opacity:.95}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:-52px auto 24px;padding:0 20px;max-width:1080px;position:relative;z-index:2}
-.stat,.card{background:#fff;border-radius:20px;box-shadow:0 18px 45px rgba(15,40,70,.13);padding:22px}.stat b{font-size:32px;display:block}.stat span{color:#5b6b80}
-main{grid-template-columns:minmax(0,1fr);max-width:1080px;margin:auto;padding:0 20px 48px;display:grid;gap:20px}.card h2{margin:0 0 6px;font-size:26px}.muted{color:#5b6b80;line-height:1.55}
-.controls{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}button{border:2px solid #0b6b4f;background:#fff;color:#0b6b4f;padding:10px 18px;border-radius:999px;font-weight:800;cursor:pointer;transition:.2s}button:hover{transform:translateY(-2px)}button[aria-pressed=true]{background:#0b6b4f;color:#fff}button:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
-table{width:100%;border-collapse:separate;border-spacing:6px;overflow-x:auto;display:block}th,td{padding:13px 10px;text-align:center;border-radius:12px;white-space:nowrap}th{background:#eef4f8}.cell{font-weight:800;color:#fff;transition:.25s}.cell:hover{transform:scale(1.05)}.immature{background:repeating-linear-gradient(45deg,#e5eaf0,#e5eaf0 8px,#f2f5f8 8px,#f2f5f8 16px);color:#64748b}
-svg{width:100%;height:auto}.legend{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.feature{border-radius:16px;background:#f0fdf7;padding:18px}.feature b{display:block;margin-bottom:6px}
-footer{text-align:center;color:#5b6b80;padding:28px}a{color:#0b6b4f;font-weight:800}
-</style></head><body>
-<header class="hero"><div class="wrap"><span class="badge">COHORT RETENTION</span><h1>cohortgrid</h1><p class="sub">Retention matrices that respect censoring. Immature cohorts stay visible, never counted as churn.</p></div></header>
-<section class="stats" aria-label="Summary">
-<div class="stat"><b>136</b><span>sample users</span></div><div class="stat"><b>6</b><span>weekly cohorts</span></div>
-<div class="stat"><b>77.7%</b><span>weighted week 1 retention</span></div><div class="stat"><b>6</b><span>immature cells protected</span></div></section>
-<main>
-<section class="card"><h2>Cohort heatmap</h2><p class="muted">Each row is a signup week. The hatched week is still in progress on February 12, 2026. A dash marks a week that has not started.</p>
-<div class="controls" role="group" aria-label="Segment">
-<button data-seg="all" aria-pressed="true">All users</button><button data-seg="free" aria-pressed="false">Free</button><button data-seg="pro" aria-pressed="false">Pro</button></div>
-<div id="heatmap" aria-live="polite"></div></section>
-<section class="card"><h2>Retention curve</h2><p class="muted">Weighted retention across mature cohorts only. Pro users hold value far longer than free users in the sample.</p>
-<div class="legend"><span><i class="dot" style="background:#0b6b4f"></i>All</span><span><i class="dot" style="background:#f59e0b"></i>Free</span><span><i class="dot" style="background:#7c3aed"></i>Pro</span></div>
-<svg viewBox="0 0 720 300" role="img" aria-label="Retention curve chart">
-<g stroke="#e2e8f0"><path d="M60 40H690M60 110H690M60 180H690M60 250H690"/></g>
-<polyline id="curveAll" fill="none" stroke="#0b6b4f" stroke-width="5" stroke-linecap="round"/>
-<polyline id="curveFree" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
-<polyline id="curvePro" fill="none" stroke="#7c3aed" stroke-width="4" stroke-linecap="round"/>
-<g font-size="14" fill="#5b6b80"><text x="60" y="282">Week 0</text><text x="330" y="282">Week 2</text><text x="620" y="282">Week 4</text><text x="8" y="48">100%</text><text x="24" y="254">0%</text></g></svg>
-<p id="curveNote" class="muted" aria-live="polite"></p></section>
-<section class="grid">
-<div class="card feature"><b>Censoring first</b>Recent cohorts are not punished for time they have not had.</div>
-<div class="card feature"><b>Weighted honestly</b>Large cohorts carry more weight than tiny ones.</div>
-<div class="card feature"><b>Hash only history</b>DuckDB stores run hashes and aggregates, never raw user ids.</div>
-</section></main>
-<footer>Built by Ajay Mekala. <a href="https://github.com/mekala27-45/cohortgrid">View repository</a></footer>
-<script>
-const data={
-all:{rows:[["2026-01-05",40,[100,72.5,55,45,37.5,null]],["2026-01-12",30,[100,86.7,80,73.3,null]],["2026-01-19",24,[100,66.7,50,null]],["2026-01-26",18,[100,88.9,null]],["2026-02-02",14,[100,null]],["2026-02-09",10,[null]]],curve:[100,77.7,61.7,57.1,37.5]},
-free:{rows:[["2026-01-05",40,[100,72.5,55,45,37.5,null]],["2026-01-19",24,[100,66.7,50,null]],["2026-02-02",14,[100,null]]],curve:[100,70.3,53.1,45,37.5]},
-pro:{rows:[["2026-01-12",30,[100,86.7,80,73.3,null]],["2026-01-26",18,[100,88.9,null]],["2026-02-09",10,[null]]],curve:[100,87.5,80,73.3]}
-};
-function color(v){return v>=85?"#047857":v>=65?"#0d9488":v>=50?"#65a30d":v>=35?"#d97706":"#dc2626"}
-function points(vals){return vals.map((v,i)=>`${60+i*157.5},${250-v*2.1}`).join(" ")}
-function render(seg){
- const d=data[seg];let h="<table><thead><tr><th>Cohort</th><th>Size</th>"+[0,1,2,3,4,5].map(i=>`<th>Week ${i}</th>`).join("")+"</tr></thead><tbody>";
- d.rows.forEach(r=>{h+=`<tr><th>${r[0]}</th><td>${r[1]}</td>`;for(let i=0;i<6;i++){const v=r[2][i];h+=v===undefined?'<td aria-label="Not started">–</td>':v===null?'<td class="immature">immature</td>':`<td class="cell" style="background:${color(v)}">${v}%</td>`}h+="</tr>"});
- document.getElementById("heatmap").innerHTML=h+"</tbody></table>";
- document.getElementById("curveNote").textContent=seg==="all"?"All users retain 77.7% at week 1 and 57.1% at week 3.":seg==="pro"?"Pro users retain 87.5% at week 1. The segment gap is the story.":"Free users retain 70.3% at week 1. Early value delivery is the lever.";
-}
-document.querySelectorAll("button[data-seg]").forEach(b=>b.onclick=()=>{document.querySelectorAll("button[data-seg]").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");render(b.dataset.seg)});
-document.getElementById("curveAll").setAttribute("points",points(data.all.curve));
-document.getElementById("curveFree").setAttribute("points",points(data.free.curve));
-document.getElementById("curvePro").setAttribute("points",points(data.pro.curve));
-render("all");
-</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retention by cohort · CohortGrid</title>
+  <meta name="description" content="Explore weekly and monthly retention by signup cohort. Rewind the sample day by day and inspect the counts behind every rate.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="data.js"></script>
+  <script defer src="replay.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg width="31" height="31" viewBox="0 0 31 31" aria-hidden="true">
+          <path fill="#492b84" d="M0 0h9v9H0zM0 11h9v9H0zM0 22h9v9H0z"/>
+          <path fill="#8765c5" d="M11 0h9v9h-9zM11 11h9v9h-9z"/>
+          <path fill="#ed7343" d="M22 0h9v9h-9z"/>
+        </svg>CohortGrid
+      </div>
+      <span class="sample">Sample data</span>
+      <a href="https://github.com/mekala27-45/cohortgrid" aria-label="View source on GitHub">GitHub ↗</a>
+      <button class="export" id="export">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>
+        Export CSV
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <div>
+        <h1>Retention by cohort</h1>
+        <p>Move the date back to see what was measurable that day.</p>
+      </div>
+      <div class="time">
+        <div class="time-head">
+          <label for="cutoff">Observe through</label>
+          <button id="prev" aria-label="Previous day">‹</button>
+          <output for="cutoff" id="date"></output>
+          <button id="next" aria-label="Next day">›</button>
+        </div>
+        <input id="cutoff" min="0" step="1" type="range" aria-label="Observation date">
+        <div class="ends"><span id="first"></span><span id="last"></span></div>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to explore the aggregate sample.</noscript>
+    <section class="sheet" aria-label="Retention explorer">
+      <div class="tools">
+        <div class="toggle" role="group" aria-label="Plan">
+          <button data-segment="all">All users</button>
+          <button data-segment="free">Free</button>
+          <button data-segment="pro">Pro</button>
+        </div>
+        <div class="toggle" role="group" aria-label="Period">
+          <button data-grain="weekly">Weekly</button>
+          <button data-grain="monthly">Monthly</button>
+        </div>
+        <span id="summary" role="status"></span>
+        <button id="reset" aria-label="Reset all filters and date">Reset</button>
+      </div>
+      <div class="workspace">
+        <div class="matrix">
+          <div class="scroll" tabindex="0" role="region" aria-label="Scrollable cohort table">
+            <table id="grid"></table>
+          </div>
+          <div class="key">
+            <span>0%</span><span class="ramp"></span><span>100%</span>
+            <span class="swatch open"></span>In progress
+            <span class="swatch future">·</span>Future
+          </div>
+          <p class="hint">Select any cell to inspect it. The weighted row counts users in completed periods only.</p>
+        </div>
+        <aside aria-label="Selected cell" id="detail" aria-live="polite"></aside>
+      </div>
+    </section>
+    <section class="compare" aria-labelledby="compare-title">
+      <div>
+        <h2 id="compare-title">Plan comparison</h2>
+        <p id="comparison"></p>
+        <div class="series"><span>All users</span><span>Free</span><span>Pro</span></div>
+      </div>
+      <div id="chart"></div>
+    </section>
+    <footer>
+      <p id="method"></p>
+      <a href="https://github.com/mekala27-45/cohortgrid#explore-the-sample">Method &amp; source ↗</a>
+    </footer>
+  </main>
+</body>
+</html>
