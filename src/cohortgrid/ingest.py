@@ -16,21 +16,27 @@ def parse_day(value):
     # Validate the whole timestamp before keeping the date in its original offset.
     try:
         return datetime.fromisoformat(str(value).strip()).date()
-    except ValueError as exc:
-        raise IngestError(f"invalid date: {value}") from exc
+    except ValueError:
+        raise IngestError("invalid date: expected an ISO date or timestamp") from None
 
 
-def _user_id(value):
+def _label(value, field, default=None):
+    # These strings are used in reports or encoded for the run receipt.
+    # Never turn an embedded record into a segment label.
     if value is None:
-        raise IngestError("missing user_id")
+        value = ""
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        raise IngestError("invalid user_id")
+        raise IngestError(f"invalid {field}")
     if isinstance(value, float) and not math.isfinite(value):
-        raise IngestError("invalid user_id")
-    user = str(value).strip()
-    if not user:
-        raise IngestError("missing user_id")
-    return user
+        raise IngestError(f"invalid {field}")
+    label = str(value).strip()
+    try:
+        label.encode("utf-8")
+    except UnicodeEncodeError:
+        raise IngestError(f"invalid {field}") from None
+    if not label and default is None:
+        raise IngestError(f"missing {field}")
+    return label or default
 
 
 def validate(rows):
@@ -44,15 +50,15 @@ def validate(rows):
         try:
             if not isinstance(row, Mapping):
                 raise IngestError("expected an event object")
-            user = _user_id(row.get("user_id"))
+            user = _label(row.get("user_id"), "user_id")
             raw = row.get("date") or row.get("timestamp") or row.get("day")
             if raw is None:
                 raise IngestError("missing date")
             ev = Event(
                 user,
                 parse_day(raw),
-                str(row.get("event_type") or "active").strip() or "active",
-                str(row.get("segment") or "all").strip() or "all",
+                _label(row.get("event_type"), "event_type", "active"),
+                _label(row.get("segment"), "segment", "all"),
             )
         except IngestError as exc:
             if len(errors) < 10:
@@ -89,13 +95,24 @@ def _csv_rows(stream):
         raise IngestError(f"invalid CSV near line {reader.line_num}: {exc}") from exc
 
 
+def _unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise IngestError("duplicate JSON key")
+    return obj
+
+
 def load(path):
     p = Path(path)
     if p.suffix.lower() == ".json":
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            data = json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+        except IngestError:
+            raise
         except json.JSONDecodeError as exc:
             raise IngestError(f"invalid JSON: {exc}") from exc
+        except (ValueError, RecursionError):
+            raise IngestError("invalid JSON: check encoding, number size and nesting") from None
         rows = data.get("events") if isinstance(data, dict) else data
         if not isinstance(rows, list):
             raise IngestError("expected a JSON list or an object with an events list")
