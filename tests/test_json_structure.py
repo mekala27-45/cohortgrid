@@ -72,5 +72,7 @@ class JsonStructureTests(unittest.TestCase):
 
     def test_excessive_nesting_gives_an_import_error(self):
         self.source.write_text("[" * 5000 + "]" * 5000, encoding="utf-8")
-        with self.assertRaisesRegex(IngestError, "invalid JSON"):
+        # Some Python versions decode this depth and reject the first row.
+        # Others hit the decoder's recursion limit. Both must be import errors.
+        with self.assertRaises(IngestError):
             load(self.source)
