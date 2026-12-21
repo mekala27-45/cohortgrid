@@ -19,17 +19,27 @@ def period_index(start,day,grain):
 def label(start,grain): return start.isoformat() if grain=="weekly" else start.strftime("%Y-%m")
 
 def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12,signup_event="signup"):
-    obs=observation_end or max(e.day for e in events)
-    first={}
-    for e in events:
-        if e.event_type==signup_event:
-            first[e.user_id]=min(first.get(e.user_id,e.day),e.day)
-    for e in events: first.setdefault(e.user_id,e.day)
-    segment_of={}
-    for e in sorted(events,key=lambda x:x.day): segment_of.setdefault(e.user_id,e.segment)
-    cohorts=defaultdict(set); starts={}
-    for user,day in first.items():
-        s=period_start(day,grain); cohorts[s].add(user); starts[s]=s
+    # Establish the observation window before assigning users, even when
+    # a later signup would otherwise override their first activity.
+    events = sorted(
+        (e for e in events if observation_end is None or e.day <= observation_end),
+        key=lambda e: e.day,
+    )
+    if not events and observation_end is None:
+        raise ValueError("no events")
+    obs = observation_end or events[-1].day
+    first_activity = {}
+    signups = {}
+    segment_of = {}
+    for event in events:
+        first_activity.setdefault(event.user_id, event.day)
+        segment_of.setdefault(event.user_id, event.segment)
+        if event.event_type == signup_event:
+            signups.setdefault(event.user_id, event.day)
+    first = first_activity | signups
+    cohorts = defaultdict(set)
+    for user, day in first.items():
+        cohorts[period_start(day, grain)].add(user)
     active=defaultdict(set)
     for e in events:
         s=period_start(first[e.user_id],grain); idx=period_index(s,e.day,grain)
@@ -50,7 +60,6 @@ def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12
     segments={}
     for seg in sorted(set(segment_of.values())):
         users={u for u,v in segment_of.items() if v==seg}
-        sub=[e for e in events if e.user_id in users]
         # Reuse matrix logic without recursion into segments by direct weighted calc.
         seg_cells=[]
         seg_cohorts=defaultdict(set)

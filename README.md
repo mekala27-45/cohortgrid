@@ -33,6 +33,10 @@ PYTHONPATH=src python -m cohortgrid evaluate
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
+Use `--observation-end YYYY-MM-DD` for a historical snapshot. The cutoff includes the entire date. Later events cannot change cohort assignments, segment curves or user counts. The input hash and duplicate count still describe the source file. A cutoff before the first event produces an empty report.
+
+With `--store`, the run receipt goes to standard error so that you can redirect standard output to a JSON, HTML or Markdown file.
+
 ## Input format
 
 CSV columns: `user_id,date,event_type,segment`. JSON accepts a list of objects or an object with an `events` list. Dates accept ISO date or timestamp. Segment and event type are optional.

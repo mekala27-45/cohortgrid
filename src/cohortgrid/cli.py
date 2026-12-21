@@ -1,6 +1,6 @@
 import argparse, json
 from datetime import date
-from pathlib import Path
+import sys
 from .cohorts import build
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
@@ -22,7 +22,12 @@ def main(argv=None):
         events,dup=load(args.path); obs=date.fromisoformat(args.observation_end) if args.observation_end else None
         report=build(events,dup,args.grain,obs,12)
         if args.store:
-            store=RunStore(args.store); print(f"run_hash={store.record(events,report)} backend={store.backend}"); store.close()
+            store = RunStore(args.store)
+            try:
+                run_hash = store.record(events, report)
+                print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
+            finally:
+                store.close()
     print({"markdown":to_markdown,"html":to_html,"json":to_json}[args.format](report),end="")
     return 0
 if __name__=="__main__": raise SystemExit(main())

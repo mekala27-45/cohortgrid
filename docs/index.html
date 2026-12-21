@@ -10,7 +10,7 @@
 h1{font-size:clamp(42px,8vw,72px);margin:16px 0 8px;letter-spacing:-.04em}.sub{font-size:clamp(17px,3vw,22px);max-width:720px;line-height:1.5;opacity:.95}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:-52px auto 24px;padding:0 20px;max-width:1080px;position:relative;z-index:2}
 .stat,.card{background:#fff;border-radius:20px;box-shadow:0 18px 45px rgba(15,40,70,.13);padding:22px}.stat b{font-size:32px;display:block}.stat span{color:#5b6b80}
-main{max-width:1080px;margin:auto;padding:0 20px 48px;display:grid;gap:20px}.card h2{margin:0 0 6px;font-size:26px}.muted{color:#5b6b80;line-height:1.55}
+main{grid-template-columns:minmax(0,1fr);max-width:1080px;margin:auto;padding:0 20px 48px;display:grid;gap:20px}.card h2{margin:0 0 6px;font-size:26px}.muted{color:#5b6b80;line-height:1.55}
 .controls{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}button{border:2px solid #0b6b4f;background:#fff;color:#0b6b4f;padding:10px 18px;border-radius:999px;font-weight:800;cursor:pointer;transition:.2s}button:hover{transform:translateY(-2px)}button[aria-pressed=true]{background:#0b6b4f;color:#fff}button:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
 table{width:100%;border-collapse:separate;border-spacing:6px;overflow-x:auto;display:block}th,td{padding:13px 10px;text-align:center;border-radius:12px;white-space:nowrap}th{background:#eef4f8}.cell{font-weight:800;color:#fff;transition:.25s}.cell:hover{transform:scale(1.05)}.immature{background:repeating-linear-gradient(45deg,#e5eaf0,#e5eaf0 8px,#f2f5f8 8px,#f2f5f8 16px);color:#64748b}
 svg{width:100%;height:auto}.legend{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
@@ -22,7 +22,7 @@ footer{text-align:center;color:#5b6b80;padding:28px}a{color:#0b6b4f;font-weight:
 <div class="stat"><b>136</b><span>sample users</span></div><div class="stat"><b>6</b><span>weekly cohorts</span></div>
 <div class="stat"><b>77.7%</b><span>weighted week 1 retention</span></div><div class="stat"><b>6</b><span>immature cells protected</span></div></section>
 <main>
-<section class="card"><h2>Cohort heatmap</h2><p class="muted">Each row is a signup week. Hatched cells have not finished their period yet, so cohortgrid shows no rate instead of a misleading partial number.</p>
+<section class="card"><h2>Cohort heatmap</h2><p class="muted">Each row is a signup week. The hatched week is still in progress on February 12, 2026. A dash marks a week that has not started.</p>
 <div class="controls" role="group" aria-label="Segment">
 <button data-seg="all" aria-pressed="true">All users</button><button data-seg="free" aria-pressed="false">Free</button><button data-seg="pro" aria-pressed="false">Pro</button></div>
 <div id="heatmap" aria-live="polite"></div></section>
@@ -51,7 +51,7 @@ function color(v){return v>=85?"#047857":v>=65?"#0d9488":v>=50?"#65a30d":v>=35?"
 function points(vals){return vals.map((v,i)=>`${60+i*157.5},${250-v*2.1}`).join(" ")}
 function render(seg){
  const d=data[seg];let h="<table><thead><tr><th>Cohort</th><th>Size</th>"+[0,1,2,3,4,5].map(i=>`<th>Week ${i}</th>`).join("")+"</tr></thead><tbody>";
- d.rows.forEach(r=>{h+=`<tr><th>${r[0]}</th><td>${r[1]}</td>`;for(let i=0;i<6;i++){const v=r[2][i];h+=v===null||v===undefined?'<td class="immature">immature</td>':`<td class="cell" style="background:${color(v)}">${v}%</td>`}h+="</tr>"});
+ d.rows.forEach(r=>{h+=`<tr><th>${r[0]}</th><td>${r[1]}</td>`;for(let i=0;i<6;i++){const v=r[2][i];h+=v===undefined?'<td aria-label="Not started">–</td>':v===null?'<td class="immature">immature</td>':`<td class="cell" style="background:${color(v)}">${v}%</td>`}h+="</tr>"});
  document.getElementById("heatmap").innerHTML=h+"</tbody></table>";
  document.getElementById("curveNote").textContent=seg==="all"?"All users retain 77.7% at week 1 and 57.1% at week 3.":seg==="pro"?"Pro users retain 87.5% at week 1. The segment gap is the story.":"Free users retain 70.3% at week 1. Early value delivery is the lever.";
 }
