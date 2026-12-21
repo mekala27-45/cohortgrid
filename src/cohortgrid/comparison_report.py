@@ -9,7 +9,8 @@ _NOTES = (
     "A change in percentage points (pp) needs eligible users on both dates.",
     "Newly completed periods add cohorts to the calculation. Earlier cohorts can "
     "also change when a later signup replaces a user's first activity date. "
-    "The two contributions add to the total change before rounding.",
+    "Each contribution is the cohort's effect on the pooled rate, in percentage "
+    "points. These contributions add to the total change before rounding.",
 )
 
 
@@ -29,7 +30,20 @@ def _counts(point):
 def _points(value):
     if value is None:
         return "No comparison"
+    if 0 < abs(value) < 0.005:
+        return f"{value:+.2g} pp"
     return "0.00 pp" if value == 0 else f"{value:+.2f} pp"
+
+
+def _breakdown(row):
+    labels = {"new": "Newly complete", "revised": "Revised", "removed": "Removed"}
+    for change in row["cohort_changes"]:
+        yield (
+            change["cohort"], labels[change["kind"]],
+            _counts(change["before"]) if change["before"]["eligible"] else "Not eligible",
+            _counts(change["after"]) if change["after"]["eligible"] else "Removed",
+            _points(change["contribution_pp"]),
+        )
 
 
 def _details(row):
@@ -37,7 +51,7 @@ def _details(row):
         part = row[key]
         if part["cohorts"]:
             yield (
-                f"{title} ({', '.join(part['cohorts'])}). "
+                f"{title} ({len(part['cohorts'])}). "
                 f"{part['retained_delta']:+d} returning, {part['eligible_delta']:+d} eligible. "
                 f"{_points(part['contribution_pp'])}."
             )
@@ -58,7 +72,12 @@ def _markdown(report):
         lines.append("| " + " | ".join([name, *cells, _points(row["change_pp"])]) + " |")
         details.extend(f"- {name}. {part}" for part in _details(row))
     if details:
-        lines.extend(["", "## Changes by cohort", "", *details])
+        lines.extend(["", "## Changes by cohort", "", *details, "",
+                      "| Period | Cohort | Status | Before | After | Contribution |",
+                      "|---|---|---|---:|---:|---:|"])
+        for row in report["periods"]:
+            for cells in _breakdown(row):
+                lines.append("| " + " | ".join((_name(report, row), *cells)) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -81,6 +100,15 @@ strong{font-size:1.22rem} .change{text-align:right;color:#482175}
 details{margin-top:.8rem;padding:.55rem .8rem;background:#f4f0fa;border-left:3px solid #dd692b}
 summary{cursor:pointer;font-size:.93rem;color:#452375;font-weight:600}
 ul{padding-left:1.3rem;font-size:.93rem;margin:.55rem 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;text-align:right}
+td,th{padding:.5rem .25rem;border-top:1px solid #dcd6e4}
+th:first-child{text-align:left}
+th small{font-weight:400}
+@media(max-width:540px){
+ table{font-size:.8rem;table-layout:fixed;overflow-wrap:anywhere}
+ th:first-child{width:33%}th:last-child{width:28%}th small{font-size:.75rem}
+ td,th{padding:.45rem .12rem}
+}
 footer{border-top:1px solid #dcd6e4;font-size:.92rem}
 @media(max-width:690px){
  body{padding:1.5rem 5%}.row{grid-template-columns:1fr 1fr;gap:1rem}
@@ -98,6 +126,20 @@ def _point(day, point, key):
     return (
         f'<div class="{key}"><small>{escape(day)}</small>'
         f'<strong>{_rate(point)}</strong>{bar}<small>{_counts(point)}</small></div>'
+    )
+
+
+def _table(row):
+    rows = []
+    for cohort, status, before, after, effect in _breakdown(row):
+        rows.append(
+            f'<tr><th scope="row">{escape(cohort)}<small>{status}</small></th>'
+            f'<td>{before}</td><td>{after}</td><td>{effect}</td></tr>'
+        )
+    return (
+        '<table><thead><tr><th scope="col">Cohort</th><th scope="col">Before</th>'
+        '<th scope="col">After</th><th scope="col">Effect</th></tr></thead>'
+        '<tbody>' + "".join(rows) + '</tbody></table>'
     )
 
 
@@ -122,7 +164,8 @@ def _html(report):
         items = "".join(f"<li>{escape(line)}</li>" for line in _details(row))
         if items:
             opened = " open" if row["period_index"] == 1 else ""
-            parts.append(f"<details{opened}><summary>Which cohorts changed?</summary><ul>{items}</ul></details>")
+            parts.append(f"<details{opened}><summary>Which cohorts changed?</summary>"
+                         f"<ul>{items}</ul>{_table(row)}</details>")
         parts.append("</article>")
     parts.append(f"</main><footer><p>{_NOTES[1]}</p></footer></body></html>")
     return "\n".join(parts) + "\n"

@@ -30,6 +30,7 @@ class ComparisonCommandTests(unittest.TestCase):
         markdown = self.render("--demo", *DATES)
         for output in (markdown, page):
             for value in ("71 / 94", "87 / 112", "+2.15 pp", "+16 returning, +18 eligible",
+                          "16 / 18", "2026-01-26", "Newly complete",
                           "-4.01 pp", "No comparison"):
                 self.assertIn(value, output)
 
@@ -56,6 +57,17 @@ class ComparisonCommandTests(unittest.TestCase):
                     self.assertIsNone(periods[1]["before"]["rate"])
                     self.assertEqual(periods[1]["after"]["retained"], 1)
                     self.assertIsNone(periods[1]["change_pp"])
+
+    def test_offsetting_effects_show_up_in_both_readable_formats(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "history.csv"
+            path.write_text("user_id,date\na,2026-01-05\na,2026-01-12\nb,2026-01-05\n"
+                            "c,2026-01-12\nc,2026-01-19\nd,2026-01-19\n", encoding="utf-8")
+            for fmt in ("markdown", "html"):
+                report = self.render(str(path), "--before", "2026-01-18", "--after", "2026-02-01",
+                                     "--format", fmt)
+                for value in ("+12.50 pp", "-12.50 pp", "0 / 1", "1 / 1", "Not eligible"):
+                    self.assertIn(value, report)
 
     def test_no_completed_periods(self):
         args = ["--demo", "--before", "2026-01-03", "--after", "2026-01-05"]
