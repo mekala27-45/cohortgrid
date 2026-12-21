@@ -117,7 +117,7 @@ footer a {white-space:nowrap}
   #summary {margin-left:0;margin-right:auto}
   .compare {padding:25px 4px}
   #chart {margin-top:17px}
-  footer a {display:inline-block;margin-top:12px}
+  footer a {display:inline-block;margin:12px 14px 0 0}
   .sample {display:none}
   .bar {gap:14px;min-height:62px}
   .brand {font-size:19px;gap:7px}
