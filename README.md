@@ -1,6 +1,6 @@
-# cohortgrid
+# CohortGrid
 
-Live demo: https://mekala27-45.github.io/cohortgrid/
+[Explore the live retention dashboard](https://mekala27-45.github.io/cohortgrid/)
 
 Cohort retention analysis in Python with DuckDB run history. Cohortgrid turns user activity events into weekly or monthly cohort matrices, retention curves, segment splits, and churn flags, with explicit handling for immature cells that have not had a full period to mature.
 
@@ -20,7 +20,20 @@ Retention tables often mix mature and immature cohorts, which makes recent cohor
 - Markdown, HTML, and JSON export with escaped HTML output.
 - DuckDB run store with sqlite fallback. Only an input hash and aggregate metrics persist, never raw user ids.
 - Labeled evaluation covering exact matrix values, censoring, dedupe, weighted retention, and segment splits.
-- Beautiful self contained live demo with heatmap, retention curve, and segment toggle.
+- Interactive sample with daily replay, cohort details, plan comparisons and aggregate CSV export.
+
+## Explore the sample
+
+On February 12, 2026, 136 users have signed up. Only 112 have finished their first week after signup. Of those, 87 returned, giving **77.7%** weighted Week 1 retention. Counting all 136 would penalize the two newest cohorts.
+
+1. Select the January 5 cohort in Week 1. The denominator changes to 40 users and 29 returned.
+2. Move the date back to January 17. That week is still open. Advance one day to see it enter the weighted result.
+3. Switch to monthly cohorts. The January cohort grows as people sign up, but its first rate appears only on January 31.
+4. Export the current view. The CSV includes period boundaries, status, counts, rates as fractions and weighted totals. Incomplete cells have blank counts and rates.
+
+The sample is synthetic. Each user signs up once and keeps one plan. The dashboard uses aggregate signup counts and completed period counts, with no individual events or identifiers. The 95% Wilson intervals describe a binomial model with independent users and a common activity probability. Different signup schedules and changing denominators limit comparisons between plans and periods.
+
+Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds.
 
 ## Quick start
 
@@ -78,7 +91,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 ## Roadmap
 
 - Revenue and expansion retention beside user retention.
-- Confidence intervals for small cohorts.
+- Include confidence intervals in CLI reports.
 - Cohort comparison against a baseline period with significance checks.
 - Scheduled snapshot comparison across observation dates.
 

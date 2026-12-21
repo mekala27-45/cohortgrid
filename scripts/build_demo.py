@@ -1,0 +1,54 @@
+"""Regenerate the static sample with PYTHONPATH=src python scripts/build_demo.py."""
+
+import json
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+from cohortgrid.cohorts import build
+from cohortgrid.sample import sample_events
+
+
+OUTPUT = Path(__file__).resolve().parents[1] / "docs" / "data.js"
+END = date(2026, 2, 12)
+
+
+def grid(events, grain, periods):
+    report = build(events, grain=grain, observation_end=END, max_periods=periods)
+    rows = []
+    for cell in report.cells:
+        if cell.period_index == 0:
+            rows.append({"start": cell.cohort_start.isoformat(), "size": cell.size, "counts": []})
+        # build omits future cells and returns None for an unfinished period.
+        rows[-1]["counts"].append(cell.retained)
+    return rows
+
+
+def render():
+    events = sample_events()
+    # Sample users sign up once and keep the same plan. Daily totals let the
+    # page reconstruct partial months without publishing individual events.
+    signups = Counter(
+        (event.day, event.segment) for event in events
+        if event.event_type == "signup" and event.day <= END
+    )
+    segments = {"all": events}
+    for segment in ("free", "pro"):
+        segments[segment] = [event for event in events if event.segment == segment]
+    data = {
+        "start": min(signups)[0].isoformat(),
+        "end": END.isoformat(),
+        "signups": [
+            {"day": day.isoformat(), "segment": segment, "users": users}
+            for (day, segment), users in sorted(signups.items())
+        ],
+        "grids": {
+            grain: {name: grid(group, grain, periods) for name, group in segments.items()}
+            for grain, periods in (("weekly", 6), ("monthly", 2))
+        },
+    }
+    return "window.COHORT_DATA = " + json.dumps(data, indent=2) + ";\n"
+
+
+if __name__ == "__main__":
+    OUTPUT.write_text(render(), encoding="utf-8", newline="\n")
