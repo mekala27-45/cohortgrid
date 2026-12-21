@@ -1,6 +1,8 @@
-import argparse, json
-from datetime import date
+import argparse
+import json
 import sys
+from datetime import date
+
 from .cohorts import build
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
@@ -8,26 +10,41 @@ from .ingest import IngestError, load
 from .sample import sample_events
 from .store import RunStore
 
+
 def main(argv=None):
-    p=argparse.ArgumentParser(prog="cohortgrid"); sub=p.add_subparsers(dest="cmd",required=True)
-    d=sub.add_parser("demo"); d.add_argument("--grain",default="weekly",choices=["weekly","monthly"]); d.add_argument("--format",default="markdown",choices=["markdown","html","json"])
-    a=sub.add_parser("analyze"); a.add_argument("path"); a.add_argument("--grain",default="weekly",choices=["weekly","monthly"]); a.add_argument("--format",default="markdown",choices=["markdown","html","json"]); a.add_argument("--observation-end"); a.add_argument("--store")
+    parser = argparse.ArgumentParser(prog="cohortgrid")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    demo = sub.add_parser("demo")
+    analyze = sub.add_parser("analyze")
+    analyze.add_argument("path")
+    analyze.add_argument("--observation-end")
+    analyze.add_argument("--store")
+    for command in (demo, analyze):
+        command.add_argument("--grain", default="weekly", choices=["weekly", "monthly"])
+        command.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
+        command.add_argument(
+            "--intervals", action="store_true",
+            help="Show 95%% Wilson intervals and eligible user counts for completed periods.",
+        )
     sub.add_parser("evaluate")
-    args=p.parse_args(argv)
-    if args.cmd=="evaluate":
-        result=run_evaluation(); print(json.dumps(result,indent=2,sort_keys=True)); return 0 if result["passed"] else 1
-    if args.cmd=="demo":
-        events=sample_events(); report=build(events,0,args.grain,date(2026,2,12),6)
+    args = parser.parse_args(argv)
+    if args.cmd == "evaluate":
+        result = run_evaluation()
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0 if result["passed"] else 1
+    if args.cmd == "demo":
+        events = sample_events()
+        report = build(events, 0, args.grain, date(2026, 2, 12), 6, intervals=args.intervals)
     else:
         try:
             events, dup = load(args.path)
         except (IngestError, OSError, UnicodeError) as exc:
-            a.error(str(exc))
+            analyze.error(str(exc))
         try:
             obs = date.fromisoformat(args.observation_end) if args.observation_end is not None else None
         except ValueError:
-            a.error("--observation-end must be a valid ISO date")
-        report=build(events,dup,args.grain,obs,12)
+            analyze.error("--observation-end must be a valid ISO date")
+        report = build(events, dup, args.grain, obs, 12, intervals=args.intervals)
         if args.store:
             store = RunStore(args.store)
             try:

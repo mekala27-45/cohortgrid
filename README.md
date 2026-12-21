@@ -15,6 +15,7 @@ Retention tables often mix mature and immature cohorts, which makes recent cohor
 - Weekly and monthly cohort matrices with retained counts and rates.
 - Censoring aware immature cells with no invented retention rate.
 - Weighted retention by period across mature cohorts.
+- Optional 95% Wilson intervals with returning and eligible counts in all three report formats.
 - Segment retention curves, for example free against pro.
 - Sharp drop and low retention churn flags with minimum cohort size guard.
 - Markdown, HTML, and JSON export with escaped HTML output.
@@ -49,6 +50,21 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 Use `--observation-end YYYY-MM-DD` for a historical snapshot. The cutoff includes the entire date. Later events cannot change cohort assignments, segment curves or user counts. The input hash and duplicate count still describe the source file. A cutoff before the first event produces an empty report.
 
 With `--store`, the run receipt goes to standard error so that you can redirect standard output to a JSON, HTML or Markdown file.
+
+## Confidence intervals
+
+Use `--intervals` on either command to see the counts behind each estimate.
+
+```bash
+PYTHONPATH=src python -m cohortgrid demo --intervals
+PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --intervals --format json
+```
+
+The sample has 87 returning users out of 112 eligible in Week 1. The estimate is 77.7%, with a 95% Wilson interval of 69.1% to 84.4%. The other 24 users have not completed Week 1. Weighted and segment estimates pool counts from completed periods. A completed period with no returns has an interval starting at zero. An unfinished period has no interval.
+
+Markdown and HTML add a table. JSON adds an `intervals` object with `cohorts`, `weighted` and `segments` keyed by period within each group. For example, `intervals.weighted["1"]` contains integer `retained` and `eligible` counts and fractional `lower` and `upper` bounds. Omitting the flag keeps the existing export format. Stored run summaries stay the same.
+
+Each interval describes one proportion under the dashboard's binomial assumptions. Comparing the bounds alone cannot establish that one plan improves retention.
 
 ## Input format
 
@@ -91,7 +107,6 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 ## Roadmap
 
 - Revenue and expansion retention beside user retention.
-- Include confidence intervals in CLI reports.
 - Cohort comparison against a baseline period with significance checks.
 - Scheduled snapshot comparison across observation dates.
 

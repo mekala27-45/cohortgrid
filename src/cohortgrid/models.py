@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import date
+from .intervals import Intervals
 
 @dataclass(frozen=True)
 class Event:
@@ -30,3 +31,4 @@ class Report:
     segments: dict[str, dict[int, float]]
     flags: list[dict]
     cohort_sizes: dict[str, int] = field(default_factory=dict)
+    intervals: Intervals | None = None

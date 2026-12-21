@@ -1,5 +1,6 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from .intervals import estimate_curves
 from .models import Cell, Report
 
 def period_start(day,grain):
@@ -19,7 +20,7 @@ def period_index(start,day,grain):
 def label(start,grain): return start.isoformat() if grain=="weekly" else start.strftime("%Y-%m")
 
 
-def _curves(cells, members, active, segment_of):
+def _curves(cells, members, active, segment_of, intervals):
     """Accumulate both curves from the same mature cells as the matrix."""
     eligible = Counter()
     retained = Counter()
@@ -42,10 +43,12 @@ def _curves(cells, members, active, segment_of):
         segment: {period: counts[segment][period] / size for period, size in totals.items()}
         for segment, totals in sizes.items()
     }
-    return weighted, segments
+    estimates = estimate_curves(cells, retained, eligible, counts, sizes) if intervals else None
+    return weighted, segments, estimates
 
 
-def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12,signup_event="signup"):
+def build(events, duplicates=0, grain="weekly", observation_end=None, max_periods=12,
+          signup_event="signup", *, intervals=False):
     # Establish the observation window before assigning users, even when
     # a later signup would otherwise override their first activity.
     events = sorted(
@@ -90,7 +93,7 @@ def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12
             retained = len(active.get((start, idx), ())) if mature else None
             rate = retained / size if mature else None
             cells.append(Cell(cohort, start, size, idx, retained, rate, mature))
-    weighted, segments = _curves(cells, members, active, segment_of)
+    weighted, segments, estimates = _curves(cells, members, active, segment_of, intervals)
     flags=[]
     by_cohort=defaultdict(list)
     for c in cells:
@@ -113,4 +116,5 @@ def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12
                 "cohort": cohort, "period_index": last.period_index,
                 "kind": "low_retention", "rate": round(last.rate, 4),
             })
-    return Report(grain,obs,len(first),len(events),duplicates,cells,weighted,segments,flags,sizes)
+    return Report(grain, obs, len(first), len(events), duplicates, cells, weighted,
+                  segments, flags, sizes, intervals=estimates)
