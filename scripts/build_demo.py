@@ -9,13 +9,13 @@ from cohortgrid.cohorts import build
 from cohortgrid.compare import compare
 from cohortgrid.comparison_report import render_comparison
 from cohortgrid.export import to_html
-from cohortgrid.sample import sample_events
+from cohortgrid.sample import SAMPLE_END, sample_events
 
 
 OUTPUT = Path(__file__).resolve().parents[1] / "docs" / "data.js"
 REPORT = OUTPUT.with_name("report.html")
 CHANGES = OUTPUT.with_name("changes.html")
-END = date(2026, 2, 12)
+END = SAMPLE_END
 
 
 def grid(events, grain, periods):

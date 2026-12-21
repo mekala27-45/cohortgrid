@@ -89,6 +89,9 @@ PYTHONPATH=src python -m cohortgrid compare examples/events.csv --before 2026-01
 Supply one event file or use `--demo` for the full dashboard sample.
 Both dates are inclusive. The command rebuilds each snapshot independently.
 It compares up to 12 periods, weekly by default or monthly with `--grain monthly`.
+The sample ends on February 12, 2026. With `--demo`, use an `--after` date
+on or before that day. For your own file, choose dates covered by the source.
+An event log alone cannot tell a quiet period from a gap in collection.
 Markdown is the default output. The offline HTML and JSON reports also use
 only aggregate counts and cohort dates.
 

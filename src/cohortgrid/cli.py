@@ -10,7 +10,7 @@ from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
 from .period_changes import changes_csv
-from .sample import sample_events
+from .sample import SAMPLE_END, sample_events
 from .store import RunStore
 
 
@@ -35,7 +35,7 @@ def main(argv=None):
     comparison = sub.add_parser("compare", help="Explain retention changes between two dates.")
     source = comparison.add_mutually_exclusive_group(required=True)
     source.add_argument("path", nargs="?", help="One event file for both snapshots.")
-    source.add_argument("--demo", action="store_true", help="Use the dashboard sample.")
+    source.add_argument("--demo", action="store_true", help=f"Use the sample through {SAMPLE_END}.")
     comparison.add_argument("--before", required=True, type=_date, metavar="YYYY-MM-DD")
     comparison.add_argument("--after", required=True, type=_date, metavar="YYYY-MM-DD")
     for command in (demo, analyze, comparison):
@@ -55,6 +55,8 @@ def main(argv=None):
     if args.cmd == "compare":
         if args.before >= args.after:
             comparison.error("--before must be earlier than --after")
+        if args.demo and args.after > SAMPLE_END:
+            comparison.error(f"with --demo, set --after to {SAMPLE_END} or earlier, or supply a file")
         try:
             events = sample_events() if args.demo else load(args.path)[0]
             result = compare(events, args.before, args.after, grain=args.grain)
@@ -70,7 +72,7 @@ def main(argv=None):
         parser.error("--intervals cannot be combined with --format changes-csv")
     if args.cmd == "demo":
         events = sample_events()
-        report = build(events, 0, args.grain, date(2026, 2, 12), 6, intervals=args.intervals)
+        report = build(events, 0, args.grain, SAMPLE_END, 6, intervals=args.intervals)
     else:
         try:
             events, dup = load(args.path)
