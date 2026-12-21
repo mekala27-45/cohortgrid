@@ -1,0 +1,58 @@
+"""Check every downloadable change against the event-based Python report."""
+
+import csv
+import json
+import shutil
+import subprocess
+import unittest
+from datetime import date, timedelta
+from io import StringIO
+from itertools import product
+from pathlib import Path
+
+from cohortgrid.period_changes import changes_csv
+from cohortgrid.cohorts import build
+from cohortgrid.sample import sample_events
+
+
+SCRIPT = """
+const assert = require("node:assert/strict");
+const { changesCsv, comparePeriods, snapshot } = require("./replay.js");
+global.window = {};
+require("./data.js");
+const data = window.COHORT_DATA;
+const end = snapshot(data, "weekly", "all", data.end);
+for (const pair of [[0,0], [2,1], [-1,1], [0,"2"], [0.5,2]]) {
+    assert.throws(() => comparePeriods(end, ...pair), RangeError);
+}
+assert.equal(comparePeriods(end, 1, 5), null);
+assert.throws(() => changesCsv(data, "weekly", "invalid", data.end), RangeError);
+const cases = JSON.parse(require("fs").readFileSync(0, "utf8"));
+process.stdout.write(JSON.stringify(cases.map(args => changesCsv(data, ...args))));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "CSV parity requires Node.js")
+class ChangeParityTests(unittest.TestCase):
+    def test_all_dashboard_exports(self):
+        days = [date(2026, 1, 5) + timedelta(days=i) for i in range(39)]
+        cases = list(product(("weekly", "monthly"), ("all", "free", "pro"), days))
+        result = subprocess.run(
+            ["node", "-e", SCRIPT], cwd=Path(__file__).resolve().parents[1] / "docs",
+            input=json.dumps(cases, default=date.isoformat), stdout=subprocess.PIPE,
+            encoding="utf-8", check=True, timeout=30,
+        )
+        events = sample_events()
+        for (grain, segment, cutoff), download in zip(cases, json.loads(result.stdout), strict=True):
+            with self.subTest(grain=grain, segment=segment, cutoff=cutoff):
+                rows = [e for e in events if segment == "all" or e.segment == segment]
+                report = build(rows, grain=grain, observation_end=cutoff)
+                expected = csv.DictReader(StringIO(changes_csv(report)))
+                actual = csv.DictReader(StringIO(download))
+                self.assertEqual(actual.fieldnames, expected.fieldnames)
+                for left, right in zip(expected, actual, strict=True):
+                    for field, value in left.items():
+                        if field.endswith("_change"):
+                            self.assertAlmostEqual(float(value), float(right[field]))
+                        else:
+                            self.assertEqual(value, right[field])

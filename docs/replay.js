@@ -94,7 +94,48 @@
     return lines.join("\r\n") + "\r\n";
   }
 
-  const api = { snapshot, addDays, interval, csv };
+  // A cohort that completed the later period has also completed the earlier one.
+  // Recompute the earlier rate on just those cohorts before taking the difference.
+  function comparePeriods(view, baseline, target) {
+    if (!Number.isInteger(baseline) || !Number.isInteger(target) || baseline < 0 || baseline >= target) {
+      throw new RangeError("Select an earlier baseline and a later target");
+    }
+    const later = view.totals[target];
+    if (!later?.eligible) return null;
+    const earlier = view.totals[baseline];
+    const matched = view.rows.filter(row => row.cells[target].status === "complete");
+    const previous = matched.reduce((sum, row) => sum + row.cells[baseline].retained, 0);
+    const rate = previous / later.eligible;
+    return {
+      baseline, target,
+      baseline_eligible: earlier.eligible, baseline_retained: earlier.retained,
+      matched_eligible: later.eligible, matched_baseline_retained: previous,
+      target_retained: later.retained, matched_cohorts: matched.length,
+      weighted_change: later.rate - earlier.rate,
+      mix_change: rate - earlier.rate,
+      within_change: later.rate - rate
+    };
+  }
+
+  // Use the same column order and fractional units as the Python changes-csv export.
+  function changesCsv(data, grain, segment, cutoff) {
+    const current = snapshot(data, grain, segment, cutoff);
+    const columns = [
+      "baseline", "target", "baseline_eligible", "baseline_retained", "matched_eligible",
+      "matched_baseline_retained", "target_retained", "matched_cohorts",
+      "weighted_change", "mix_change", "within_change"
+    ];
+    const lines = [["cutoff", "grain", ...columns].join(",")];
+    for (const { index } of current.totals) {
+      for (let earlier = 0; earlier < index; earlier++) {
+        const change = comparePeriods(current, earlier, index);
+        if (change) lines.push([cutoff, grain, ...columns.map(key => change[key])].join(","));
+      }
+    }
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  const api = { snapshot, addDays, interval, csv, comparePeriods, changesCsv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.CohortReplay = api;
 })();

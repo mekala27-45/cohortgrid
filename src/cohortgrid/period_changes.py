@@ -1,0 +1,83 @@
+"""Separate a weighted retention change into cohort mix and within-cohort changes."""
+
+import csv
+from dataclasses import astuple, dataclass, fields
+from io import StringIO
+
+from .models import Report
+
+
+@dataclass(frozen=True)
+class PeriodChange:
+    """Aggregate counts and signed rate differences in fractional units."""
+
+    baseline: int
+    target: int
+    baseline_eligible: int
+    baseline_retained: int
+    matched_eligible: int
+    matched_baseline_retained: int
+    target_retained: int
+    matched_cohorts: int
+    weighted_change: float
+    mix_change: float
+    within_change: float
+
+
+def _completed(report):
+    by_period = {}
+    for cell in report.cells:
+        if cell.mature:
+            by_period.setdefault(cell.period_index, {})[cell.cohort_start] = cell
+    return by_period
+
+
+def _compare(completed, baseline, target):
+    later = completed[target]
+    earlier = completed[baseline]
+    # Every cohort that finished the target also finished the earlier period.
+    # Keep the same users in the denominator even if nobody returned.
+    baseline_eligible = sum(cell.size for cell in earlier.values())
+    baseline_retained = sum(cell.retained for cell in earlier.values())
+    matched_eligible = sum(cell.size for cell in later.values())
+    matched_retained = sum(earlier[start].retained for start in later)
+    target_retained = sum(cell.retained for cell in later.values())
+    baseline_rate = baseline_retained / baseline_eligible
+    matched_rate = matched_retained / matched_eligible
+    target_rate = target_retained / matched_eligible
+    return PeriodChange(
+        baseline=baseline,
+        target=target,
+        baseline_eligible=baseline_eligible,
+        baseline_retained=baseline_retained,
+        matched_eligible=matched_eligible,
+        matched_baseline_retained=matched_retained,
+        target_retained=target_retained,
+        matched_cohorts=len(later),
+        weighted_change=target_rate - baseline_rate,
+        mix_change=matched_rate - baseline_rate,
+        within_change=target_rate - matched_rate,
+    )
+
+
+def compare_periods(report: Report, baseline: int, target: int) -> PeriodChange | None:
+    """Compare two cohort ages. Return None until at least one cohort finishes both."""
+    if type(baseline) is not int or type(target) is not int or not 0 <= baseline < target:
+        raise ValueError("period indices must be integers with 0 <= baseline < target")
+    completed = _completed(report)
+    if target not in completed:
+        return None
+    return _compare(completed, baseline, target)
+
+
+def changes_csv(report: Report) -> str:
+    """Export every available pair by target period, then baseline period."""
+    output = StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["cutoff", "grain", *(field.name for field in fields(PeriodChange))])
+    completed = _completed(report)
+    for target in sorted(completed):
+        for baseline in range(target):
+            change = _compare(completed, baseline, target)
+            writer.writerow([report.observation_end.isoformat(), report.grain, *astuple(change)])
+    return output.getvalue()

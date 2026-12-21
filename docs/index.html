@@ -76,6 +76,20 @@
         <aside aria-label="Selected cell" id="detail" aria-live="polite"></aside>
       </div>
     </section>
+    <section class="change sheet" aria-labelledby="change-title" id="changes">
+      <div class="change-head">
+        <div>
+          <div class="eyebrow" id="change-group"></div>
+          <h2 id="change-title">Retention change</h2>
+        </div>
+        <div class="change-picker">
+          <label>From <select id="baseline"></select></label>
+          <label>To <select id="target"></select></label>
+          <button id="export-changes" aria-label="Download all completed period comparisons as CSV">Changes CSV ↓</button>
+        </div>
+      </div>
+      <div id="change-body" aria-live="polite"></div>
+    </section>
     <section class="compare" aria-labelledby="compare-title">
       <div>
         <h2 id="compare-title">Plan comparison</h2>

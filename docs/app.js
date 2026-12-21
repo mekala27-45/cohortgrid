@@ -1,7 +1,7 @@
 "use strict";
 
 const data = window.COHORT_DATA;
-const { snapshot, interval, csv, addDays } = window.CohortReplay;
+const { snapshot, interval, csv, addDays, comparePeriods, changesCsv } = window.CohortReplay;
 const get = id => document.getElementById(id);
 const slider = get("cutoff");
 const grid = get("grid");
@@ -14,6 +14,7 @@ let grain = "weekly";
 let segment = "all";
 let cutoff = data.end;
 let selected = { start: "weighted", index: 1 };
+let baseline = 0;
 let view;
 
 const period = i => (grain === "weekly" ? "Week " : "Month ") + i;
@@ -97,21 +98,81 @@ function renderDetail() {
     }
   }
   get("detail").innerHTML = "<div>" + left + "</div><div>" + right + "</div>";
+  renderChange();
+}
+
+function points(delta) {
+  const amount = (delta * 100).toFixed(2);
+  return (+amount > 0 ? "+" : "") + (+amount === 0 ? "0.00" : amount) + " pp";
+}
+
+function renderChange() {
+  const target = selected.index;
+  const choices = view.totals.map(t => `<option value="${t.index}">${period(t.index)}</option>`);
+  get("target").innerHTML = choices.join("");
+  get("target").value = target;
+  get("baseline").innerHTML = target ? choices.slice(0, target).join("") : '<option>None</option>';
+  get("baseline").disabled = !target;
+  if (target) get("baseline").value = baseline;
+  get("change-group").textContent = labels[segment] + " · Weighted across cohorts";
+  get("export-changes").disabled = !view.totals[1].eligible;
+  const box = get("change-body");
+  const pair = target ? comparePeriods(view, baseline, target) : null;
+  if (!pair) {
+    box.textContent = !target
+      ? "Signup is the first period. Select a later period to measure a change."
+      : "No cohort has completed " + period(target) + " yet. Only completed periods can be compared.";
+    return;
+  }
+  const bar = (name, count, size) => `
+    <div class="rate-row">
+      <span>${name}</span><span class="rate-track" aria-hidden="true"><i style="width:${100 * count / size}%"></i></span>
+      <span>${count} / ${size}</span><strong>${percent(count / size)}</strong>
+    </div>`;
+  const removed = pair.baseline_eligible - pair.matched_eligible;
+  const scope = removed
+    ? plural(removed, "user") + " from the earlier total " + (removed === 1 ? "has" : "have") +
+      " yet to finish " + period(target) + "."
+    : "Both periods cover the same users.";
+  box.innerHTML = `
+    <div class="breakdown">
+      <div class="steps">
+        ${bar(period(baseline) + " · All eligible", pair.baseline_retained, pair.baseline_eligible)}
+        ${bar(period(baseline) + " · Matched", pair.matched_baseline_retained, pair.matched_eligible)}
+        ${bar(period(target) + " · Matched", pair.target_retained, pair.matched_eligible)}
+        <p>${scope} The matched rows use the same ${plural(pair.matched_eligible, "user")} from
+          ${plural(pair.matched_cohorts, "signup cohort")}.</p>
+      </div>
+      <div class="effects">
+        <div>Weighted change <strong>${points(pair.weighted_change)}</strong></div>
+        <div>Change in cohort mix <strong>${points(pair.mix_change)}</strong></div>
+        <div>Within matched cohorts <strong>${points(pair.within_change)}</strong></div>
+        <p>pp = percentage points. Values round independently.</p>
+      </div>
+    </div>`;
 }
 
 function renderComparison() {
   const series = [
     ["all", "#51328d", ""], ["free", "#ba421e", "8 5"], ["pro", "#147063", "2 5"]
   ].map(([plan, color, dash]) => ({
-    plan, color, dash, totals: snapshot(data, grain, plan, cutoff).totals
+    plan, color, dash, ...snapshot(data, grain, plan, cutoff)
   }));
   const i = selected.index;
   const [, free, pro] = series.map(s => s.totals[i]);
   const describe = t => t.eligible ? percent(t.rate) + " (" + t.retained + "/" + t.eligible + ")" : "no rate yet";
+  const eligibleStarts = s => s.rows.filter(r => r.cells[i].status === "complete").map(r => r.start);
+  const proStarts = new Set(eligibleStarts(series[2]));
+  const shared = eligibleStarts(series[1]).filter(start => proStarts.has(start)).length;
+  let note = "Compare plans once each has a completed period.";
+  if (free.eligible && pro.eligible) {
+    const unit = grain === "weekly" ? "signup week" : "signup month";
+    note = shared ? "The plans share " + plural(shared, unit) + "."
+      : "The plans have no " + unit + "s in common.";
+    note += " These rates alone cannot show the effect of a plan.";
+  }
   get("comparison").textContent = period(i) + " across completed cohorts. Free " +
-    describe(free) + " · Pro " + describe(pro) + ". " + (free.eligible && pro.eligible
-      ? "Free and Pro users signed up on different dates. The difference cannot be attributed to the plan alone."
-      : "Compare plans once each has a completed period.");
+    describe(free) + " · Pro " + describe(pro) + ". " + note;
 
   if (!series[0].totals[0].eligible) {
     get("chart").innerHTML = "<p>The curves appear when the first signup period ends.</p>";
@@ -171,6 +232,7 @@ get("reset").onclick = () => {
   grain = "weekly";
   slider.value = slider.max;
   selected = { start: "weighted", index: 1 };
+  baseline = 0;
   render();
   grid.parentElement.scrollLeft = 0;
 };
@@ -182,6 +244,7 @@ document.querySelectorAll("[data-grain]").forEach(b => {
     if (grain === b.dataset.grain) return;
     grain = b.dataset.grain;
     selected = { start: "weighted", index: grain === "monthly" ? 0 : 1 };
+    baseline = 0;
     render();
     grid.parentElement.scrollLeft = 0;
   };
@@ -189,7 +252,9 @@ document.querySelectorAll("[data-grain]").forEach(b => {
 grid.onclick = event => {
   const button = event.target.closest("button");
   if (!button) return;
-  selected = { start: button.dataset.start, index: +button.dataset.index };
+  const index = +button.dataset.index;
+  if (index !== selected.index) baseline = Math.max(0, index - 1);
+  selected = { start: button.dataset.start, index };
   renderDetail();
   renderComparison();
 };
@@ -219,13 +284,23 @@ grid.onkeydown = event => {
     next.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 };
-get("export").onclick = () => {
-  const blob = new Blob([csv(data, grain, segment, cutoff)], { type: "text/csv;charset=utf-8" });
+get("baseline").onchange = event => {
+  baseline = +event.target.value;
+  renderChange();
+};
+get("target").onchange = event => {
+  const index = +event.target.value;
+  grid.querySelector(`[data-start="weighted"][data-index="${index}"]`).click();
+};
+function download(name, contents) {
+  const blob = new Blob([contents], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
-  link.download = ["cohortgrid", grain, segment, cutoff].join("-") + ".csv";
+  link.download = [name, grain, segment, cutoff].join("-") + ".csv";
   link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-};
+}
+get("export").onclick = () => download("cohortgrid", csv(data, grain, segment, cutoff));
+get("export-changes").onclick = () => download("cohortgrid-changes", changesCsv(data, grain, segment, cutoff));
 window.addEventListener("resize", renderComparison);
 render();
