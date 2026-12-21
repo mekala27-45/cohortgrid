@@ -70,6 +70,25 @@ def validate(rows):
     return sorted(events, key=event_order), dup
 
 
+def _csv_rows(stream):
+    # An unclosed quoted segment can otherwise absorb later rows, including
+    # their user IDs, and turn them into a label in the aggregate report.
+    reader = csv.reader(stream, strict=True)
+    try:
+        header = next(reader, [])
+        if len(set(header)) != len(header):
+            raise IngestError("duplicate CSV column name")
+        for fields in reader:
+            if not fields:
+                continue
+            if len(fields) > len(header):
+                raise IngestError(f"extra CSV fields on line {reader.line_num}")
+            # Omitted trailing optional fields keep their usual defaults.
+            yield dict(zip(header, fields))
+    except csv.Error as exc:
+        raise IngestError(f"invalid CSV near line {reader.line_num}: {exc}") from exc
+
+
 def load(path):
     p = Path(path)
     if p.suffix.lower() == ".json":
@@ -81,5 +100,5 @@ def load(path):
         if not isinstance(rows, list):
             raise IngestError("expected a JSON list or an object with an events list")
         return validate(rows)
-    with p.open(newline="", encoding="utf-8") as f:
-        return validate(csv.DictReader(f))
+    with p.open(newline="", encoding="utf-8-sig") as f:
+        return validate(_csv_rows(f))

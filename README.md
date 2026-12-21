@@ -82,6 +82,7 @@ The report contains aggregate counts and the segment labels you supplied. Check 
 Use the CSV header `user_id,date,event_type,segment` or supply a JSON list of objects.
 A JSON object with an `events` list also works. Segment and event type are optional.
 
+- CSV files can use UTF-8 with or without a byte order mark. Quote fields that contain commas or newlines and double any quote inside a quoted field. Duplicate column names, extra fields beyond the header and unterminated quotes stop the import.
 - Each user ID must be a nonblank string or a finite number. Numeric `0` and text `"0"` refer to the same user. A JSON null is invalid.
 - Supply an ISO date or timestamp. Cohortgrid checks the full timestamp and keeps the calendar date in the original offset.
 - Invalid rows stop the analysis before it writes a report or opens the run store. The CLI prints up to ten row errors on standard error and exits with code 2.
