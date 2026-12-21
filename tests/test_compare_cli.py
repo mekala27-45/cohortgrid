@@ -63,6 +63,16 @@ class ComparisonCommandTests(unittest.TestCase):
             self.assertIn("No completed periods", self.render(*args, "--format", fmt))
         self.assertEqual(json.loads(self.render(*args, "--format", "json"))["periods"], [])
 
+    def test_demo_cannot_count_unobserved_weeks_as_zero(self):
+        for end in ("2026-02-13", "2026-05-31"):
+            with self.subTest(end=end):
+                out, err = io.StringIO(), io.StringIO()
+                with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exc:
+                    main(["compare", "--demo", "--before", "2026-02-12", "--after", end])
+                self.assertEqual(exc.exception.code, 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertIn("2026-02-12", err.getvalue())
+
     def test_invalid_input_fails_before_emitting_a_report(self):
         cases = [
             DATES, ["--demo", "sample.csv", *DATES], ["missing.csv", *DATES],
