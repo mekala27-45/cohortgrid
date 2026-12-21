@@ -16,7 +16,13 @@ class RunStore:
             self.con=sqlite3.connect(self.path)
         self.con.execute("CREATE TABLE IF NOT EXISTS runs (run_hash VARCHAR, grain VARCHAR, users INTEGER, events INTEGER, summary VARCHAR)")
     def record(self,events,report):
-        h=input_hash(events); summary=json.dumps({"weighted":report.weighted,"flags":report.flags,"cohort_sizes":report.cohort_sizes},sort_keys=True)
+        h = input_hash(events)
+        summary = json.dumps({
+            "observation_end": report.observation_end.isoformat(),
+            "weighted": report.weighted,
+            "flags": report.flags,
+            "cohort_sizes": report.cohort_sizes,
+        }, sort_keys=True)
         self.con.execute("INSERT INTO runs VALUES (?,?,?,?,?)",(h,report.grain,report.users,report.events,summary))
         if hasattr(self.con,"commit"): self.con.commit()
         return h

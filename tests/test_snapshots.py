@@ -10,7 +10,9 @@ from pathlib import Path
 
 from cohortgrid.cli import main
 from cohortgrid.cohorts import build
+from cohortgrid.export import to_html, to_markdown
 from cohortgrid.models import Event
+from cohortgrid.store import RunStore, input_hash
 
 
 class SnapshotTests(unittest.TestCase):
@@ -42,6 +44,35 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual((empty.users, empty.events), (0, 0))
         self.assertEqual(empty.cells, [])
         self.assertEqual(empty.segments, {})
+
+    def test_empty_exports_explain_the_cutoff_without_tables(self):
+        report = build([Event("a", date(2026, 1, 5))], observation_end=date(2026, 1, 4))
+        for render, table in ((to_markdown, "| Cohort |"), (to_html, "<table")):
+            with self.subTest(format=render.__name__):
+                output = render(report)
+                self.assertIn("No events on or before 2026-01-04.", output)
+                self.assertNotIn(table, output)
+
+    def test_html_dates_a_snapshot_with_only_an_immature_week(self):
+        report = build([Event("a", date(2026, 1, 5))], observation_end=date(2026, 1, 6))
+        output = to_html(report)
+        self.assertIn("2026-01-06", output)
+        self.assertIn("<table", output)
+        self.assertIn("immature", output)
+
+    def test_same_input_hash_keeps_distinct_snapshot_dates(self):
+        events = [Event("a", date(2026, 1, 5))]
+        cutoffs = [date(2026, 1, 4), date(2026, 1, 11)]
+        store = RunStore(":memory:")
+        self.addCleanup(store.close)
+        for cutoff in cutoffs:
+            store.record(events, build(events, observation_end=cutoff))
+        rows = store.con.execute("SELECT run_hash, summary FROM runs").fetchall()
+        self.assertEqual({digest for digest, _ in rows}, {input_hash(events)})
+        self.assertCountEqual(
+            [json.loads(summary)["observation_end"] for _, summary in rows],
+            [cutoff.isoformat() for cutoff in cutoffs],
+        )
 
     def test_store_keeps_json_parseable(self):
         with tempfile.TemporaryDirectory() as directory:
