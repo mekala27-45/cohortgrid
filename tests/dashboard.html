@@ -12,6 +12,11 @@ window.onload = () => {
   const get = id => doc.getElementById(id);
   const assert = (ok, label) => { if (!ok) throw new Error(label); };
   const detail = text => assert(get("detail").textContent.includes(text), text);
+  const change = text => assert(get("change-body").textContent.includes(text), text);
+  const choose = (id, value) => {
+    get(id).value = value;
+    get(id).dispatchEvent(new win.Event("change", { bubbles: true }));
+  };
   const click = selector => doc.querySelector(selector).click();
   const seek = day => {
     get("cutoff").value = day;
@@ -47,6 +52,24 @@ window.onload = () => {
       assert(doc.documentElement.scrollWidth <= width, "page overflows at " + width);
       assert(get("next").disabled && !get("prev").disabled, "last day bounds");
       detail("87 of 112");
+      change("87 / 112");
+      assert(get("comparison").textContent.includes("no signup weeks in common"), "disjoint plans");
+      choose("target", 2);
+      assert(cell("weighted", 2).matches("[aria-pressed=true]"), "period control selects column");
+      assert(get("baseline").value === "1", "previous period is the default baseline");
+      for (const text of ["87 / 112", "71 / 94", "58 / 94", "-15.98 pp", "-2.15 pp", "-13.83 pp"]) {
+        change(text);
+      }
+      assert(!get("export-changes").disabled, "change download available");
+      assert(doc.documentElement.scrollWidth <= width, "change overflow at " + width);
+      choose("baseline", 0);
+      change("126 / 126");
+      change("94 / 94");
+      choose("target", 3);
+      change("+4.01 pp");
+      choose("target", 5);
+      change("No cohort has completed Week 5");
+      get("reset").click();
       const first = cell("2026-01-05", 1);
       first.focus();
       first.click();
@@ -61,6 +84,7 @@ window.onload = () => {
       };
       move("ArrowRight", cell("2026-01-05", 2));
       detail("22 of 40");
+      change("71 / 94");
       move("ArrowDown", cell("2026-01-12", 2));
       move("End", cell("2026-01-12", 5));
       assert(doc.activeElement.getBoundingClientRect().right <= width, "last cell visible");
@@ -69,8 +93,12 @@ window.onload = () => {
       move("ArrowRight", first);
       seek(12); // January 17, one day before the end of Week 1.
       detail("In progress");
+      change("No cohort has completed Week 1");
+      assert(get("export-changes").disabled, "no completed pairs");
       get("next").click();
       detail("29 of 40");
+      change("29 / 40");
+      assert(!get("export-changes").disabled, "first completed pair");
       get("prev").click();
       detail("In progress");
       cell("2026-01-05", 2).click();
@@ -86,9 +114,13 @@ window.onload = () => {
       detail("45 of 64");
       click('[data-segment="pro"]');
       detail("42 of 48");
+      change("42 / 48");
       click('[data-segment="all"]');
       click('[data-grain="monthly"]');
       detail("112 of 112");
+      change("Signup is the first period");
+      assert(get("baseline").disabled && get("export-changes").disabled, "monthly baseline");
+      assert(get("comparison").textContent.includes("share 1 signup month"), "shared month");
       seek(20);
       assert(get("summary").textContent === "94 users · 1 cohort", "partial January");
       detail("No rate yet");

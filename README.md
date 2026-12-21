@@ -15,6 +15,7 @@ Retention tables often mix mature and immature cohorts, which makes recent cohor
 - Weekly and monthly cohort matrices with retained counts and rates.
 - Censoring aware immature cells with no invented retention rate.
 - Weighted retention by period across mature cohorts.
+- Comparisons between any two completed periods, with separate contributions from the changing cohort mix and activity within the same cohorts.
 - Optional 95% Wilson intervals with returning and eligible counts in all three report formats.
 - Segment retention curves, for example free against pro.
 - Sharp drop and low retention churn flags with minimum cohort size guard.
@@ -35,6 +36,27 @@ On February 12, 2026, 136 users have signed up. Only 112 have finished their fir
 The sample is synthetic. Each user signs up once and keeps one plan. The dashboard uses aggregate signup counts and completed period counts, with no individual events or identifiers. The 95% Wilson intervals describe a binomial model with independent users and a common activity probability. Different signup schedules and changing denominators limit comparisons between plans and periods.
 
 Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js` and `docs/report.html`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds. Chrome or Chromium on the path enables an additional browser test at four viewport widths. Use Tab to focus the selected cell, the arrow keys to move through the matrix, and Home or End to jump across a row.
+
+## Compare two periods at one observation date
+
+In the [retention dashboard](https://mekala27-45.github.io/cohortgrid/#changes), select **All users** and compare **Week 1** with **Week 2** on February 12. The weighted rate falls from 77.7% to 61.7%. Eighteen of the 112 users in the first calculation have yet to finish Week 2.
+
+| Step | Active / eligible | Rate | Change |
+| --- | ---: | ---: | ---: |
+| Week 1, all completed cohorts | 87 / 112 | 77.7% | |
+| Week 1, only cohorts that finished Week 2 | 71 / 94 | 75.5% | −2.15 percentage points |
+| Week 2, those same cohorts | 58 / 94 | 61.7% | −13.83 percentage points |
+
+The first change comes from counting a different mix of cohorts. The second compares the same 94 users at two ages. Both changes together explain the 15.98 percentage point decline. The counts cannot tell which individuals stopped returning or why.
+
+Choose **Changes CSV** to download all completed period pairs for the selected plan, grain and cutoff. The filename includes the plan. The original **Export CSV** button still downloads the matrix. For your own data, run the same calculation on all users in the input file.
+
+```bash
+PYTHONPATH=src python -m cohortgrid demo --format changes-csv
+PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-end 2026-02-12 --format changes-csv > changes.csv
+```
+
+The CSV stores changes as fractions. Multiply by 100 for percentage points. Each row satisfies `weighted_change = mix_change + within_change` before rounding. If no cohort has completed both periods, the pair is omitted. A measured zero is included. The `--intervals` option covers individual rates and does not apply to these paired differences.
 
 ## Quick start
 
@@ -87,7 +109,7 @@ It cannot distinguish delayed ingestion from activity using only event dates.
 
 ## Confidence intervals
 
-Use `--intervals` on either command to see the counts behind each estimate.
+Use `--intervals` with `demo` or `analyze` to see the counts behind each estimate.
 
 ```bash
 PYTHONPATH=src python -m cohortgrid demo --intervals
@@ -129,6 +151,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 
 - `ingest.py` validates rows, parses dates, and removes exact duplicates.
 - `cohorts.py` assigns cohorts, builds the matrix, applies censoring, computes weighted and segment retention, and raises churn flags.
+- `period_changes.py` compares two cohort ages with `compare_periods(report, baseline, target)` and exports all available pairs with `changes_csv(report)`.
 - `store.py` records hash only run history in DuckDB with sqlite fallback.
 - `export.py` renders Markdown, HTML, and JSON from one report model.
 - `evaluate.py` checks labeled cases with hand worked expected values.
@@ -154,7 +177,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 ## Roadmap
 
 - Revenue and expansion retention beside user retention.
-- Cohort comparison against a baseline period with significance checks.
+- Uncertainty estimates for changes measured on the same users.
 - Schedule recurring comparisons and store their aggregate results.
 
 ## License

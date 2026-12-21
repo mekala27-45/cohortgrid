@@ -9,6 +9,7 @@ from .comparison_report import render_comparison
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
+from .period_changes import changes_csv
 from .sample import SAMPLE_END, sample_events
 from .store import RunStore
 
@@ -39,8 +40,12 @@ def main(argv=None):
     comparison.add_argument("--after", required=True, type=_date, metavar="YYYY-MM-DD")
     for command in (demo, analyze, comparison):
         command.add_argument("--grain", default="weekly", choices=["weekly", "monthly"])
-        command.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
+    comparison.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
     for command in (demo, analyze):
+        command.add_argument(
+            "--format", default="markdown", choices=["markdown", "html", "json", "changes-csv"],
+            help="Use changes-csv to compare cohort ages at one observation date.",
+        )
         command.add_argument(
             "--intervals", action="store_true",
             help="Show 95%% Wilson intervals and eligible user counts for completed periods.",
@@ -63,6 +68,8 @@ def main(argv=None):
         result = run_evaluation()
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["passed"] else 1
+    if args.format == "changes-csv" and args.intervals:
+        parser.error("--intervals cannot be combined with --format changes-csv")
     if args.cmd == "demo":
         events = sample_events()
         report = build(events, 0, args.grain, SAMPLE_END, 6, intervals=args.intervals)
@@ -83,6 +90,9 @@ def main(argv=None):
                 print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
             finally:
                 store.close()
-    print({"markdown":to_markdown,"html":to_html,"json":to_json}[args.format](report),end="")
+    exporters = {
+        "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
+    }
+    print(exporters[args.format](report), end="")
     return 0
 if __name__=="__main__": raise SystemExit(main())
