@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 from .models import Cell, Report
 
@@ -17,6 +17,33 @@ def period_index(start,day,grain):
     return (p.year-start.year)*12+p.month-start.month
 
 def label(start,grain): return start.isoformat() if grain=="weekly" else start.strftime("%Y-%m")
+
+
+def _curves(cells, members, active, segment_of):
+    """Accumulate both curves from the same mature cells as the matrix."""
+    eligible = Counter()
+    retained = Counter()
+    # Keep a segment even if its first cohort has not matured yet.
+    sizes = {seg: Counter() for seg in sorted(set(segment_of.values()))}
+    counts = {seg: Counter() for seg in sizes}
+    for cell in cells:
+        if not cell.mature:
+            continue
+        start, period = cell.cohort_start, cell.period_index
+        eligible[period] += cell.size
+        retained[period] += cell.retained
+        for segment, size in members[start].items():
+            sizes[segment][period] += size
+        for user in active.get((start, period), ()):
+            counts[segment_of[user]][period] += 1
+
+    weighted = {period: retained[period] / size for period, size in eligible.items()}
+    segments = {
+        segment: {period: counts[segment][period] / size for period, size in totals.items()}
+        for segment, totals in sizes.items()
+    }
+    return weighted, segments
+
 
 def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12,signup_event="signup"):
     # Establish the observation window before assigning users, even when
@@ -37,39 +64,33 @@ def build(events,duplicates=0,grain="weekly",observation_end=None,max_periods=12
         if event.event_type == signup_event:
             signups.setdefault(event.user_id, event.day)
     first = first_activity | signups
-    cohorts = defaultdict(set)
-    for user, day in first.items():
-        cohorts[period_start(day, grain)].add(user)
-    active=defaultdict(set)
-    for e in events:
-        s=period_start(first[e.user_id],grain); idx=period_index(s,e.day,grain)
-        if 0<=idx<max_periods: active[(s,idx)].add(e.user_id)
-    cells=[]; sizes={}
-    for s in sorted(cohorts):
-        size=len(cohorts[s]); sizes[label(s,grain)]=size
+    starts = {user: period_start(day, grain) for user, day in first.items()}
+    members = defaultdict(Counter)
+    for user, start in starts.items():
+        members[start][segment_of[user]] += 1
+
+    active = defaultdict(set)
+    for event in events:
+        start = starts[event.user_id]
+        idx = period_index(start, event.day, grain)
+        if 0 <= idx < max_periods:
+            active[start, idx].add(event.user_id)
+
+    cells = []
+    sizes = {}
+    for start in sorted(members):
+        cohort = label(start, grain)
+        size = sum(members[start].values())
+        sizes[cohort] = size
         for idx in range(max_periods):
-            period_end=add_periods(s,idx+1,grain)-timedelta(days=1)
-            mature=period_end<=obs
-            if add_periods(s,idx,grain)>obs: break
-            retained=len(active.get((s,idx),set()) & cohorts[s]) if mature else None
-            cells.append(Cell(label(s,grain),s,size,idx,retained,(retained/size if mature and size else None),mature))
-    weighted={}
-    for idx in range(max_periods):
-        rows=[c for c in cells if c.period_index==idx and c.mature]
-        if rows: weighted[idx]=sum(c.retained for c in rows)/sum(c.size for c in rows)
-    segments={}
-    for seg in sorted(set(segment_of.values())):
-        users={u for u,v in segment_of.items() if v==seg}
-        # Reuse matrix logic without recursion into segments by direct weighted calc.
-        seg_cells=[]
-        seg_cohorts=defaultdict(set)
-        for u in users:
-            s=period_start(first[u],grain); seg_cohorts[s].add(u)
-        for s, members in seg_cohorts.items():
-            for idx in range(max_periods):
-                if add_periods(s,idx+1,grain)-timedelta(days=1)<=obs:
-                    seg_cells.append((idx,len(active.get((s,idx),set())&members),len(members)))
-        segments[seg]={idx:sum(r for i,r,_ in seg_cells if i==idx)/sum(n for i,_,n in seg_cells if i==idx) for idx in range(max_periods) if any(i==idx for i,_,_ in seg_cells)}
+            if add_periods(start, idx, grain) > obs:
+                break
+            period_end = add_periods(start, idx + 1, grain) - timedelta(days=1)
+            mature = period_end <= obs
+            retained = len(active.get((start, idx), ())) if mature else None
+            rate = retained / size if mature else None
+            cells.append(Cell(cohort, start, size, idx, retained, rate, mature))
+    weighted, segments = _curves(cells, members, active, segment_of)
     flags=[]
     by_cohort=defaultdict(list)
     for c in cells:
