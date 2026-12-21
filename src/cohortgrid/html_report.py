@@ -98,7 +98,7 @@ def _first_return(report):
     )
 
 
-def _flag_text(flag):
+def _flag_text(flag, cohorts):
     cohort = flag["cohort"]
     i = flag["period_index"]
     if flag["kind"] == "sharp_drop":
@@ -106,7 +106,15 @@ def _flag_text(flag):
             f"{cohort} retention fell from {flag['from_rate']:.1%} in P{i - 1} "
             f"to {flag['to_rate']:.1%} in P{i}."
         )
-    return f"{cohort} retention was {flag['rate']:.1%} in P{i}, below the 15% threshold."
+    # The stored flag rate is already rounded. Use the counts behind the table.
+    value = cohorts[cohort][i]
+    rate = f"{value.retained / value.eligible:.1%}"
+    if rate == "15.0%":
+        return (
+            f"In the {cohort} cohort, {value.retained:,} of {value.eligible:,} users returned in P{i}. "
+            "Retention was below 15% before rounding."
+        )
+    return f"{cohort} retention was {rate} in P{i}, below the 15% threshold."
 
 
 def render_intervals(report: Report):
@@ -137,7 +145,7 @@ def render_intervals(report: Report):
                           _table(title, curve), "</details>"])
         lines.extend(["<h2>Flags</h2>", "<ul>"])
         for flag in report.flags:
-            lines.append(f"<li>{escape(_flag_text(flag))}</li>")
+            lines.append(f"<li>{escape(_flag_text(flag, report.intervals.cohorts))}</li>")
         if not report.flags:
             lines.append("<li>None</li>")
         lines.extend([
