@@ -1,6 +1,6 @@
 # CohortGrid
 
-[Explore the live retention dashboard](https://mekala27-45.github.io/cohortgrid/)
+[Explore the live retention dashboard](https://mekala27-45.github.io/cohortgrid/) · [Open the weekly sample report](https://mekala27-45.github.io/cohortgrid/report.html)
 
 Cohort retention analysis in Python with DuckDB run history. Cohortgrid turns user activity events into weekly or monthly cohort matrices, retention curves, segment splits, and churn flags, with explicit handling for immature cells that have not had a full period to mature.
 
@@ -34,7 +34,7 @@ On February 12, 2026, 136 users have signed up. Only 112 have finished their fir
 
 The sample is synthetic. Each user signs up once and keeps one plan. The dashboard uses aggregate signup counts and completed period counts, with no individual events or identifiers. The 95% Wilson intervals describe a binomial model with independent users and a common activity probability. Different signup schedules and changing denominators limit comparisons between plans and periods.
 
-Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds. Chrome or Chromium on the path enables an additional browser test at four viewport widths. Use Tab to focus the selected cell, the arrow keys to move through the matrix, and Home or End to jump across a row.
+Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js` and `docs/report.html`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds. Chrome or Chromium on the path enables an additional browser test at four viewport widths. Use Tab to focus the selected cell, the arrow keys to move through the matrix, and Home or End to jump across a row.
 
 ## Quick start
 
@@ -62,9 +62,20 @@ PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --intervals --fo
 
 The sample has 87 returning users out of 112 eligible in Week 1. The estimate is 77.7%, with a 95% Wilson interval of 69.1% to 84.4%. The other 24 users have not completed Week 1. Weighted and segment estimates pool counts from completed periods. A completed period with no returns has an interval starting at zero. An unfinished period has no interval.
 
-Markdown and HTML add a table. JSON adds an `intervals` object with `cohorts`, `weighted` and `segments` keyed by period within each group. For example, `intervals.weighted["1"]` contains integer `retained` and `eligible` counts and fractional `lower` and `upper` bounds. Omitting the flag keeps the existing export format. Stored run summaries stay the same.
+Markdown adds a table. The HTML report plots weighted rates and lets you expand each segment or cohort. JSON adds an `intervals` object with `cohorts`, `weighted` and `segments` keyed by period within each group. For example, `intervals.weighted["1"]` contains integer `retained` and `eligible` counts and fractional `lower` and `upper` bounds. Omitting the flag keeps the existing export format. Stored run summaries stay the same.
 
 Each interval describes one proportion under the dashboard's binomial assumptions. Comparing the bounds alone cannot establish that one plan improves retention.
+
+## Save a report for offline review
+
+```bash
+PYTHONPATH=src python -m cohortgrid demo --format html --intervals > weekly.html
+PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --grain weekly --observation-end 2026-02-12 --format html --intervals > snapshot.html
+```
+
+Open the saved file in a browser. The report contains its own styles, needs no JavaScript and makes no network requests. The dot shows the rate and the bar spans the 95% Wilson interval on a common scale from 0% to 100%. Narrow screens show the same values as text. Expand a cohort to see its open periods alongside the completed ones.
+
+The report contains aggregate counts and the segment labels you supplied. Check the labels and small groups before sharing it. The command does not include individual event rows or user IDs.
 
 ## Input format
 

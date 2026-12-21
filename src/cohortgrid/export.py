@@ -3,6 +3,8 @@ import json
 import re
 from dataclasses import asdict
 
+from .html_report import render_intervals
+
 
 def to_dict(r):
     data = {
@@ -71,22 +73,9 @@ def to_markdown(r):
     return "\n".join(lines)+"\n"
 
 
-def _interval_html(estimates):
-    if estimates is None:
-        return ""
-    heading = "<h2>95% Wilson intervals</h2>"
-    if not estimates.weighted:
-        return heading + "<p>No completed periods yet.</p>"
-    columns = "".join(f"<th scope='col'>{label}</th>" for label in _COLUMNS)
-    rows = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(value)}</td>" for value in row) + "</tr>"
-        for row in _interval_rows(estimates)
-    )
-    return (f"{heading}<p>{_NOTE}</p><table><thead><tr>{columns}</tr></thead>"
-            f"<tbody>{rows}</tbody></table>")
-
-
 def to_html(r):
+    if r.intervals is not None:
+        return render_intervals(r)
     header = (
         "<!doctype html><html><head><meta charset='utf-8'><title>Cohort retention</title>"
         f"</head><body><h1>Cohort retention ({html.escape(r.grain)})</h1>"
@@ -99,6 +88,5 @@ def to_html(r):
     return (
         f"{header}<p>Users: {r.users}. Events: {r.events}. Observation end: {r.observation_end}.</p>"
         "<table><thead><tr><th>Cohort</th><th>Size</th><th>Period</th><th>Retention</th>"
-        f"<th>State</th></tr></thead><tbody>{rows}</tbody></table>"
-        f"{_interval_html(r.intervals)}</body></html>\n"
+        f"<th>State</th></tr></thead><tbody>{rows}</tbody></table></body></html>\n"
     )

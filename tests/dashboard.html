@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <title>Dashboard regression checks</title>
 <iframe src="index.html" width="1280" height="2200" title="CohortGrid"></iframe>
+<iframe src="report.html" width="1280" height="2200" title="Report" id="report"></iframe>
 <script>
 window.onload = () => {
   const frame = document.querySelector("iframe");
@@ -18,7 +19,16 @@ window.onload = () => {
   const cell = (start, i) => doc.querySelector('[data-start="' + start + '"][data-index="' + i + '"]');
 
   try {
+    const report = document.getElementById("report");
+    const page = report.contentDocument;
+    assert(page.body.textContent.includes("87 / 112"), "eligible count in offline report");
+    assert(page.body.textContent.includes("69.1% to 84.4%"), "weighted interval");
+    const plan = page.querySelector("details");
+    plan.querySelector("summary").click();
+    assert(plan.open && plan.innerText.includes("45 / 64"), "expanded Free segment");
     for (const width of [1280, 768, 360, 320]) {
+      report.width = width;
+      assert(page.documentElement.scrollWidth <= width, "report overflows at " + width);
       frame.width = width;
       assert(win.innerWidth === width, "viewport " + width);
       win.dispatchEvent(new win.Event("resize"));
