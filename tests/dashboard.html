@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dashboard regression checks</title>
+<iframe src="index.html" width="1280" height="2200" title="CohortGrid"></iframe>
+<script>
+window.onload = () => {
+  const frame = document.querySelector("iframe");
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+  const get = id => doc.getElementById(id);
+  const assert = (ok, label) => { if (!ok) throw new Error(label); };
+  const detail = text => assert(get("detail").textContent.includes(text), text);
+  const click = selector => doc.querySelector(selector).click();
+  const seek = day => {
+    get("cutoff").value = day;
+    get("cutoff").dispatchEvent(new win.Event("input", { bubbles: true }));
+  };
+  const cell = (start, i) => doc.querySelector('[data-start="' + start + '"][data-index="' + i + '"]');
+
+  try {
+    for (const width of [1280, 768, 360, 320]) {
+      frame.width = width;
+      assert(win.innerWidth === width, "viewport " + width);
+      win.dispatchEvent(new win.Event("resize"));
+      get("reset").click();
+      assert(doc.documentElement.scrollWidth <= width, "page overflows at " + width);
+      assert(get("next").disabled && !get("prev").disabled, "last day bounds");
+      detail("87 of 112");
+      const first = cell("2026-01-05", 1);
+      first.focus();
+      first.click();
+      assert(doc.activeElement === first && first.matches("[aria-pressed=true]"), "cell focus");
+      detail("29 of 40");
+
+      const move = (key, expected) => {
+        const event = new win.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        doc.activeElement.dispatchEvent(event);
+        assert(doc.activeElement === expected && event.defaultPrevented, key + " focus");
+        assert(doc.querySelectorAll('#grid button[tabindex="0"]').length === 1, "one tab stop");
+      };
+      move("ArrowRight", cell("2026-01-05", 2));
+      detail("22 of 40");
+      move("ArrowDown", cell("2026-01-12", 2));
+      move("End", cell("2026-01-12", 5));
+      assert(doc.activeElement.getBoundingClientRect().right <= width, "last cell visible");
+      move("Home", cell("2026-01-12", 0));
+      move("ArrowUp", cell("2026-01-05", 0));
+      move("ArrowRight", first);
+      seek(12); // January 17, one day before the end of Week 1.
+      detail("In progress");
+      get("next").click();
+      detail("29 of 40");
+      get("prev").click();
+      detail("In progress");
+      cell("2026-01-05", 2).click();
+      detail("Upcoming");
+      seek(0);
+      assert(get("prev").disabled, "first day bounds");
+      click('[data-segment="pro"]');
+      assert(get("summary").textContent === "0 users · 0 cohorts", "later Pro signups");
+      detail("No rate yet");
+
+      get("reset").click();
+      click('[data-segment="free"]');
+      detail("45 of 64");
+      click('[data-segment="pro"]');
+      detail("42 of 48");
+      click('[data-segment="all"]');
+      click('[data-grain="monthly"]');
+      detail("112 of 112");
+      seek(20);
+      assert(get("summary").textContent === "94 users · 1 cohort", "partial January");
+      detail("No rate yet");
+      assert(doc.documentElement.scrollWidth <= width, "monthly overflow at " + width);
+    }
+    document.body.dataset.result = "pass";
+    document.body.textContent = "All four dashboard sizes passed.";
+  } catch (error) {
+    document.body.textContent = "Failed at " + frame.width + "px. " + error.stack;
+  }
+};
+</script>

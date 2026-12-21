@@ -28,7 +28,7 @@ function cellButton(row, cell) {
   const label = { open: "In progress", future: "Future", unavailable: "No eligible users" }[status]
     || percent(cell.rate);
   const body = { open: "Open", future: "·", unavailable: "N/A" }[status] || label;
-  const shade = cell.rate === null ? 97 : 97 - 66 * cell.rate;
+  const shade = cell.rate === null ? 97 : 97 - 66 * cell.rate ** 1.18;
   const style = !weighted && status === "complete"
     ? '--shade:hsl(263 50% ' + shade + '%);--label:' + (shade < 59 ? 'white' : '#211238') : '';
   return `<td><button data-start="${start}" data-index="${cell.index}" class="${status}"
@@ -51,7 +51,9 @@ function renderGrid() {
 function renderDetail() {
   const { start, index } = selected;
   grid.querySelectorAll("button").forEach(b => {
-    b.setAttribute("aria-pressed", b.dataset.start === start && +b.dataset.index === index);
+    const active = b.dataset.start === start && +b.dataset.index === index;
+    b.setAttribute("aria-pressed", active);
+    b.tabIndex = active ? 0 : -1;
   });
   const row = view.rows.find(r => r.start === start);
   const total = view.totals[index];
@@ -190,6 +192,32 @@ grid.onclick = event => {
   selected = { start: button.dataset.start, index: +button.dataset.index };
   renderDetail();
   renderComparison();
+};
+// The active cell is the table's single tab stop. Arrow keys move through
+// the actual rows, including the weighted totals and the empty-plan view.
+grid.onkeydown = event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const button = event.target.closest("button");
+  if (!button) return;
+  const row = button.closest("tr");
+  const rows = [...grid.rows].filter(r => r.querySelector("button"));
+  const r = rows.indexOf(row);
+  const c = +button.dataset.index;
+  const last = view.totals.length - 1;
+  const moves = {
+    ArrowLeft: [r, c - 1], ArrowRight: [r, c + 1],
+    ArrowUp: [r - 1, c], ArrowDown: [r + 1, c],
+    Home: [r, 0], End: [r, last]
+  };
+  if (!Object.hasOwn(moves, event.key)) return;
+  event.preventDefault();
+  const [y, x] = moves[event.key];
+  const next = rows[y]?.querySelector('[data-index="' + x + '"]');
+  if (next) {
+    next.click();
+    next.focus();
+    next.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 };
 get("export").onclick = () => {
   const blob = new Blob([csv(data, grain, segment, cutoff)], { type: "text/csv;charset=utf-8" });
