@@ -33,7 +33,7 @@ On February 12, 2026, 136 users have signed up. Only 112 have finished their fir
 
 The sample is synthetic. Each user signs up once and keeps one plan. The dashboard uses aggregate signup counts and completed period counts, with no individual events or identifiers. The 95% Wilson intervals describe a binomial model with independent users and a common activity probability. Different signup schedules and changing denominators limit comparisons between plans and periods.
 
-Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds.
+Run `PYTHONPATH=src python scripts/build_demo.py` to regenerate `docs/data.js`. Open `docs/index.html` in a browser. The page needs no build or network connection. With Node.js installed, the test suite compares the JavaScript replay with Python at all 39 dates, both time intervals and all three plan selections. It also checks the CSV and interval bounds. Chrome or Chromium on the path enables an additional browser test at four viewport widths. Use Tab to focus the selected cell, the arrow keys to move through the matrix, and Home or End to jump across a row.
 
 ## Quick start
 

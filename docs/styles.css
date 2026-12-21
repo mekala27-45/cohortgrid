@@ -135,7 +135,7 @@ footer a {white-space:nowrap}
   table.weekly {min-width:496px}
   tr th:first-child {width:64px;position:sticky;left:0;z-index:1;background:white;box-shadow:4px 0 0 white}
   tr :nth-child(2) {width:32px}
-  td button {font-size:12px;height:41px}
+  td button {font-size:12px;height:41px;scroll-margin-inline:72px 5px}
   thead th {font-size:12px}
   .key {gap:4px}
   .swatch {margin-left:5px}

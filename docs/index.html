@@ -62,7 +62,7 @@
       </div>
       <div class="workspace">
         <div class="matrix">
-          <div class="scroll" tabindex="0" role="region" aria-label="Scrollable cohort table">
+          <div class="scroll" role="region" aria-label="Scrollable cohort table" aria-describedby="hint">
             <table id="grid"></table>
           </div>
           <div class="key">
@@ -70,7 +70,7 @@
             <span class="swatch open"></span>In progress
             <span class="swatch future">·</span>Future
           </div>
-          <p class="hint">Select any cell to inspect it. The weighted row counts users in completed periods only.</p>
+          <p class="hint" id="hint">Select a cell or use the arrow keys to inspect it. The weighted row counts users in completed periods only.</p>
         </div>
         <aside aria-label="Selected cell" id="detail" aria-live="polite"></aside>
       </div>
