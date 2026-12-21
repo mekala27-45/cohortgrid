@@ -39,7 +39,16 @@ With `--store`, the run receipt goes to standard error so that you can redirect 
 
 ## Input format
 
-CSV columns: `user_id,date,event_type,segment`. JSON accepts a list of objects or an object with an `events` list. Dates accept ISO date or timestamp. Segment and event type are optional.
+Use the CSV header `user_id,date,event_type,segment` or supply a JSON list of objects.
+A JSON object with an `events` list also works. Segment and event type are optional.
+
+- Each user ID must be a nonblank string or a finite number. Numeric `0` and text `"0"` refer to the same user. A JSON null is invalid.
+- Supply an ISO date or timestamp. Cohortgrid checks the full timestamp and keeps the calendar date in the original offset.
+- Invalid rows stop the analysis before it writes a report or opens the run store. The CLI prints up to ten row errors on standard error and exits with code 2.
+
+## Reading churn flags
+
+Flags apply to cohorts of at least five users. A drop of 25 percentage points or more between consecutive mature periods triggers `sharp_drop`. In a cohort of 12, a change from eight active users to five qualifies exactly. The comparison uses counts before rounding. A `low_retention` flag means the latest mature period is P2 or later and fewer than 15% of the cohort were active.
 
 ## Architecture
 

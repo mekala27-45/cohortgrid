@@ -4,7 +4,7 @@ import sys
 from .cohorts import build
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
-from .ingest import load
+from .ingest import IngestError, load
 from .sample import sample_events
 from .store import RunStore
 
@@ -19,7 +19,14 @@ def main(argv=None):
     if args.cmd=="demo":
         events=sample_events(); report=build(events,0,args.grain,date(2026,2,12),6)
     else:
-        events,dup=load(args.path); obs=date.fromisoformat(args.observation_end) if args.observation_end else None
+        try:
+            events, dup = load(args.path)
+        except (IngestError, OSError, UnicodeError) as exc:
+            a.error(str(exc))
+        try:
+            obs = date.fromisoformat(args.observation_end) if args.observation_end is not None else None
+        except ValueError:
+            a.error("--observation-end must be a valid ISO date")
         report=build(events,dup,args.grain,obs,12)
         if args.store:
             store = RunStore(args.store)
