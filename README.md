@@ -105,8 +105,8 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 - A cell is mature only when its full period ends on or before the observation end.
 - Immature cells carry no rate. Showing a partial rate would bias recent cohorts downward.
 - Weighted retention weights by cohort size, so small cohorts do not dominate the curve.
-- Segment is taken from the earliest event for each user, which keeps segment assignment stable.
-- Run history stores a SHA-256 input hash and aggregates only.
+- Segment comes from the first observed day. If signup and other activity fall on that day, signup takes priority. Ties within the same priority use the first segment name in case-sensitive alphabetical order. Timestamps are reduced to dates, so this rule makes reports reproducible without inferring the order of events within a day.
+- Run history stores a SHA-256 input hash and aggregates only. Reordering the same events leaves the hash unchanged. Older receipts for unsorted inputs or same-day ties may differ. Existing history is untouched.
 
 ## Limits
 

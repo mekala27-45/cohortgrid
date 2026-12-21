@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from .intervals import estimate_curves
-from .models import Cell, Report
+from .models import Cell, Report, event_order
 
 def period_start(day,grain):
     if grain=="weekly": return day-timedelta(days=day.weekday())
@@ -53,7 +53,7 @@ def build(events, duplicates=0, grain="weekly", observation_end=None, max_period
     # a later signup would otherwise override their first activity.
     events = sorted(
         (e for e in events if observation_end is None or e.day <= observation_end),
-        key=lambda e: e.day,
+        key=lambda e: event_order(e, signup_event),
     )
     if not events and observation_end is None:
         raise ValueError("no events")

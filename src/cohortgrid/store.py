@@ -1,8 +1,16 @@
-import hashlib, json, sqlite3
-from pathlib import Path
+import hashlib
+import json
+import sqlite3
+
+from .models import event_order
+
 
 def input_hash(events):
-    payload="\n".join(f"{e.user_id}|{e.day}|{e.event_type}|{e.segment}" for e in events)
+    # The receipt identifies the source independently of the reporting options.
+    payload = "\n".join(
+        f"{e.user_id}|{e.day}|{e.event_type}|{e.segment}"
+        for e in sorted(events, key=event_order)
+    )
     return hashlib.sha256(payload.encode()).hexdigest()
 
 class RunStore:
