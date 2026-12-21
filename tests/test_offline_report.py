@@ -63,6 +63,25 @@ class OfflineReportTests(unittest.TestCase):
         self.assertNotIn("in P3, below", html)
         self.assertIn("immature", html)
 
+    def test_low_retention_near_threshold_shows_exact_counts(self):
+        # One rate rounds to 15% in the table, the other even in the stored flag.
+        for returned, size in [(19, 127), (151, 1007)]:
+            with self.subTest(returned=returned, size=size):
+                events = [Event(str(i), date(2026, 1, 5)) for i in range(size)]
+                events += [Event(str(i), date(2026, 1, 19)) for i in range(returned)]
+                report = build(events, observation_end=date(2026, 1, 25), intervals=True)
+                flags = to_html(report).split("<h2>Flags</h2>")[1]
+                self.assertIn(f"{returned} of {size:,} users returned in P2", flags)
+                self.assertIn("below 15% before rounding", flags)
+                self.assertNotIn("15.0% in P2, below", flags)
+
+    def test_exactly_fifteen_percent_is_not_low_retention(self):
+        events = [Event(str(i), date(2026, 1, 5)) for i in range(20)]
+        events += [Event(str(i), date(2026, 1, 19)) for i in range(3)]
+        report = build(events, observation_end=date(2026, 1, 25), intervals=True)
+        self.assertFalse(any(flag["kind"] == "low_retention" for flag in report.flags))
+        self.assertNotIn("below", to_html(report))
+
     def test_unrequested_intervals_preserve_plain_html(self):
         html = to_html(build(sample_events(), observation_end=date(2026, 2, 12)))
         self.assertIn("<table>", html)
