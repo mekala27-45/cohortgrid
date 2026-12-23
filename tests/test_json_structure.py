@@ -5,9 +5,11 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 
 from cohortgrid.cli import main
+from cohortgrid.cohorts import build
 from cohortgrid.ingest import IngestError, load, validate
 
 
@@ -40,6 +42,37 @@ class JsonStructureTests(unittest.TestCase):
         events, duplicates = load(self.source)
         self.assertEqual(duplicates, 2)
         self.assertEqual({(e.segment, e.event_type) for e in events}, {("0", "0"), ("all", "active")})
+
+    def test_adjacent_decimal_ids_do_not_merge_before_retention_is_measured(self):
+        # These two IDs would compare equal after conversion to binary floats.
+        self.source.write_text("""[
+            {"user_id":9007199254740992.0,"date":"2026-01-05"},
+            {"user_id":9007199254740993.0,"date":"2026-01-05"},
+            {"user_id":9007199254740993.00,"date":"2026-01-05"},
+            {"user_id":"9007199254740993.0","date":"2026-01-12"}
+        ]""", encoding="utf-8")
+        events, duplicates = load(self.source)
+        report = build(events, duplicates, observation_end=date(2026, 1, 18))
+        self.assertEqual((report.users, duplicates, report.weighted[1]), (2, 1, 0.5))
+
+    def test_high_precision_labels_and_equivalent_exponents(self):
+        self.source.write_text("""{"events":[
+            {"user_id":1e-400,"date":"2026-01-05","segment":0.10000000000000001,"event_type":1.50},
+            {"user_id":10e-401,"date":"2026-01-05","segment":0.10000000000000001,"event_type":1.5},
+            {"user_id":0.0,"date":"2026-01-05","segment":0.1,"event_type":1e2}
+        ]}""", encoding="utf-8")
+        events, duplicates = load(self.source)
+        self.assertEqual(duplicates, 1)
+        self.assertEqual({(e.user_id, e.segment, e.event_type) for e in events}, {
+            ("1e-400", "0.10000000000000001", "1.5"), ("0.0", "0.1", "100.0"),
+        })
+
+    def test_extreme_exponents_do_not_expand_or_escape_as_tracebacks(self):
+        for token in ("1e9999999999999999999999", "1e-9999999999999999999999", "1e400"):
+            text = '[{"user_id":' + token + ',"date":"2026-01-05"}]'
+            self.source.write_text(text, encoding="utf-8")
+            with self.subTest(token=token), self.assertRaises(IngestError):
+                load(self.source)
 
     def test_invalid_labels_are_reported_by_row_and_field(self):
         base = {"user_id": "a", "date": "2026-01-05"}

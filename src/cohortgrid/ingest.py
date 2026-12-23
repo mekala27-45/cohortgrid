@@ -1,8 +1,10 @@
 import csv
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from .models import Event, event_order
@@ -12,10 +14,19 @@ class IngestError(ValueError):
     pass
 
 
+_OFFSET = re.compile(r"[+-]\d{2}:?(\d{2})(?::?(\d{2}))?(?:[.,]\d+)?$")
+
+
 def parse_day(value):
     # Validate the whole timestamp before keeping the date in its original offset.
     try:
-        return datetime.fromisoformat(str(value).strip()).date()
+        text = str(value).strip()
+        stamp = datetime.fromisoformat(text)
+        # datetime normalizes offsets such as +00:90 to +01:30.
+        offset = _OFFSET.search(text) if stamp.tzinfo else None
+        if offset and any(int(part) >= 60 for part in offset.groups("0")):
+            raise ValueError
+        return stamp.date()
     except ValueError:
         raise IngestError("invalid date: expected an ISO date or timestamp") from None
 
@@ -102,16 +113,35 @@ def _unique_object(pairs):
     return obj
 
 
+def _json_decimal(token):
+    # Keep the existing spelling whenever converting to float preserves the label.
+    # Otherwise distinct users could collapse into one before duplicate removal.
+    number = float(token)
+    if not math.isfinite(number):
+        return number  # rejected by _label with the row and field
+    exact = Decimal(token)
+    if Decimal(str(number)) == exact:
+        return number
+    # Mirror the fixed/scientific notation boundary used by str(float).
+    # Never expand an arbitrary exponent into a string of zeros.
+    if -4 <= exact.adjusted() < 16:
+        whole, _, fraction = format(exact, "f").partition(".")
+        return whole + "." + (fraction.rstrip("0") or "0")
+    mantissa, exponent = format(exact, "e").split("e")
+    return mantissa.rstrip("0").rstrip(".") + f"e{int(exponent):+03d}"
+
+
 def load(path):
     p = Path(path)
     if p.suffix.lower() == ".json":
         try:
-            data = json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+            data = json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=_unique_object,
+                              parse_float=_json_decimal)
         except IngestError:
             raise
         except json.JSONDecodeError as exc:
             raise IngestError(f"invalid JSON: {exc}") from exc
-        except (ValueError, RecursionError):
+        except (ValueError, RecursionError, InvalidOperation):
             raise IngestError("invalid JSON: check encoding, number size and nesting") from None
         rows = data.get("events") if isinstance(data, dict) else data
         if not isinstance(rows, list):

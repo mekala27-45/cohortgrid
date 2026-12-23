@@ -170,9 +170,10 @@ A JSON object with an `events` list also works. Segment and event type are optio
 
 - CSV files can use UTF-8 with or without a byte order mark. Quote fields that contain commas or newlines and double any quote inside a quoted field. Duplicate column names, extra fields beyond the header and unterminated quotes stop the import.
 - Each user ID must be a nonblank string or a finite number. Numeric `0` and text `"0"` refer to the same user. A JSON null is invalid.
+- The JSON reader preserves distinct decimal labels before removing duplicates. For example, `9007199254740992.0` and `9007199254740993.0` identify two users. Equivalent decimals such as `1.50` and `1.5` share a label. Quote IDs when the original spelling matters or when another program might round them before export.
 - JSON keys must be unique within each object, including the outer `events` wrapper.
 - Use text or a finite number for `segment` and `event_type`. Missing, null or blank fields default to segment `all` and event type `active`. Zero stays `"0"`. Objects, arrays and booleans are rejected before their contents can appear as labels.
-- Supply an ISO date or timestamp. Cohortgrid checks the full timestamp and keeps the calendar date in the original offset.
+- Supply an ISO date or timestamp. Cohortgrid keeps the calendar date in the original offset. Offset minutes and seconds must each be below 60. An offset such as `+00:90` stops the import.
 - Invalid rows stop the analysis before it writes a report or opens the run store. The CLI prints up to ten row errors on standard error and exits with code 2.
 
 ## Reading churn flags
