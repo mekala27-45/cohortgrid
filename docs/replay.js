@@ -143,6 +143,37 @@
     };
   }
 
+  // Match intervals.py. Each of four one-sided bounds gets 1.25% error.
+  function changeBounds(count, n) {
+    const budget = Math.log(4 / (1 - 0.95)) / n;
+    if (count === 0) return [0, -Math.expm1(-budget)];
+    if (count === n) return [1 + Math.expm1(-budget), 1];
+    const p = count / n;
+    function endpoint(outside) {
+      let inside = p;
+      for (let i = 0; i < 60; i++) {
+        const q = (inside + outside) / 2;
+        if (q === inside || q === outside) break;
+        const divergence = p * Math.log1p((p - q) / q) +
+          (1 - p) * Math.log1p((q - p) / (1 - q));
+        if (divergence > budget) outside = q;
+        else inside = q;
+      }
+      return outside;
+    }
+    return [endpoint(0), endpoint(1)];
+  }
+
+  function pairedChange(view, baseline, target) {
+    const counts = periodTransitions(view, baseline, target);
+    if (!counts) return null;
+    const { earlier_only: lost, later_only: gained, matched_eligible: n } = counts;
+    const [lostLow, lostHigh] = changeBounds(lost, n);
+    const [gainedLow, gainedHigh] = changeBounds(gained, n);
+    return { ...counts, within_change: (gained - lost) / n,
+      lower_95: gainedLow - lostHigh, upper_95: gainedHigh - lostLow };
+  }
+
   function pairsCsv(data, grain, segment, cutoff, compare, columns) {
     const current = snapshot(data, grain, segment, cutoff);
     const lines = [["cutoff", "grain", ...columns].join(",")];
@@ -155,7 +186,7 @@
     return lines.join("\r\n") + "\r\n";
   }
 
-  // Both downloads follow the column order of the corresponding Python exports.
+  // Downloads follow the column order of the corresponding Python exports.
   function changesCsv(data, grain, segment, cutoff) {
     return pairsCsv(data, grain, segment, cutoff, comparePeriods, [
       "baseline", "target", "baseline_eligible", "baseline_retained", "matched_eligible",
@@ -164,14 +195,22 @@
     ]);
   }
 
+  const countColumns = [
+    "baseline", "target", "matched_eligible", "both", "earlier_only", "later_only", "neither"
+  ];
+
   function transitionsCsv(data, grain, segment, cutoff) {
-    return pairsCsv(data, grain, segment, cutoff, periodTransitions, [
-      "baseline", "target", "matched_eligible", "both", "earlier_only", "later_only", "neither"
+    return pairsCsv(data, grain, segment, cutoff, periodTransitions, countColumns);
+  }
+
+  function pairedCsv(data, grain, segment, cutoff) {
+    return pairsCsv(data, grain, segment, cutoff, pairedChange, [
+      ...countColumns, "within_change", "lower_95", "upper_95"
     ]);
   }
 
   const api = { snapshot, addDays, interval, csv, comparePeriods, changesCsv,
-    periodTransitions, transitionsCsv };
+    periodTransitions, transitionsCsv, pairedChange, pairedCsv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.CohortReplay = api;
 })();

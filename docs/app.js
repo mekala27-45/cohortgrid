@@ -2,7 +2,7 @@
 
 const data = window.COHORT_DATA;
 const { snapshot, interval, csv, addDays, comparePeriods, changesCsv,
-  periodTransitions, transitionsCsv } = window.CohortReplay;
+  pairedChange, pairedCsv, transitionsCsv } = window.CohortReplay;
 const get = id => document.getElementById(id);
 const slider = get("cutoff");
 const grid = get("grid");
@@ -108,7 +108,7 @@ function points(delta) {
 }
 
 function activityBreakdown(target) {
-  const counts = periodTransitions(view, baseline, target);
+  const counts = pairedChange(view, baseline, target);
   const groups = [
     ["Both periods", counts.both, "both"],
     [period(baseline) + " only", counts.earlier_only, "earlier"],
@@ -126,6 +126,16 @@ function activityBreakdown(target) {
     <dl>${labels.join("")}</dl>
     <p>Each of the ${counts.matched_eligible} matched users counts once.
       Activity in one period alone does not establish permanent churn.</p>
+    <div class="paired">
+      <div>
+        <h3>Change for the same users</h3>
+        <strong>${points(counts.within_change)}</strong>
+        <span>95% interval from ${points(counts.lower_95)} to ${points(counts.upper_95)}</span>
+      </div>
+      <button id="export-paired" aria-label="Download paired changes with 95% intervals as CSV">Paired CSV ↓</button>
+      <p>These conservative bounds apply to one comparison chosen in advance.
+        They assume independent users with the same probabilities for the four activity groups.</p>
+    </div>
   </div>`;
 }
 
@@ -176,6 +186,8 @@ function renderChange() {
     ${activityBreakdown(target)}`;
   get("export-transitions").onclick = () =>
     download("cohortgrid-transitions", transitionsCsv(data, grain, segment, cutoff));
+  get("export-paired").onclick = () =>
+    download("cohortgrid-paired", pairedCsv(data, grain, segment, cutoff));
 }
 
 function renderComparison() {
