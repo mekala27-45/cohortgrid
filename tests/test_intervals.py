@@ -16,6 +16,23 @@ from cohortgrid.models import Event
 
 
 class IntervalTests(unittest.TestCase):
+    def test_sharp_drop_uses_the_same_counts_as_the_table(self):
+        # 13/52 is exactly 25 percentage points. Rounding 2/52 twice
+        # makes the alert describe a 24.9-point drop instead.
+        for counts, expected in [
+            ([52, 15, 2], "28.8% in P1 to 3.8% in P2"),
+            ([21, 4], "100.0% in P0 to 19.0% in P1"),
+        ]:
+            with self.subTest(counts=counts):
+                events = [
+                    Event(str(user), date(2026, 1, 5 + 7 * week))
+                    for week, count in enumerate(counts)
+                    for user in range(count)
+                ]
+                end = date(2026, 1, 4 + 7 * len(counts))
+                report = build(events, observation_end=end, intervals=True)
+                self.assertIn("retention fell from " + expected, to_html(report))
+
     def test_score_limits_at_small_counts(self):
         for k, lower, upper in [
             (0, 0.0, 0.27753280), (5, 0.23659309, 0.76340691), (10, 0.72246720, 1.0),

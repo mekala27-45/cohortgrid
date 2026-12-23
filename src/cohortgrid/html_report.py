@@ -101,14 +101,15 @@ def _first_return(report):
 def _flag_text(flag, cohorts):
     cohort = flag["cohort"]
     i = flag["period_index"]
-    if flag["kind"] == "sharp_drop":
-        return (
-            f"{cohort} retention fell from {flag['from_rate']:.1%} in P{i - 1} "
-            f"to {flag['to_rate']:.1%} in P{i}."
-        )
-    # The stored flag rate is already rounded. Use the counts behind the table.
+    # Stored flag rates are rounded. Use the same counts as the table.
     value = cohorts[cohort][i]
     rate = f"{value.retained / value.eligible:.1%}"
+    if flag["kind"] == "sharp_drop":
+        previous = cohorts[cohort][i - 1]
+        return (
+            f"{cohort} retention fell from {previous.retained / previous.eligible:.1%} "
+            f"in P{i - 1} to {rate} in P{i}."
+        )
     if rate == "15.0%":
         return (
             f"In the {cohort} cohort, {value.retained:,} of {value.eligible:,} users returned in P{i}. "
