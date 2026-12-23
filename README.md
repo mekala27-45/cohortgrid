@@ -177,6 +177,8 @@ The sample has 87 returning users out of 112 eligible in Week 1. The estimate is
 
 Markdown adds a table. The HTML report plots weighted rates and lets you expand each segment or cohort. JSON adds an `intervals` object with `cohorts`, `weighted` and `segments` keyed by period within each group. For example, `intervals.weighted["1"]` contains integer `retained` and `eligible` counts and fractional `lower` and `upper` bounds. Omitting the flag keeps the existing export format. Stored run summaries stay the same.
 
+If two segment names would look identical after whitespace collapses, the Markdown and HTML interval reports show quoted labels with visible escapes. For example, `"Team North"` and `"Team\nNorth"` identify separate groups. JSON keeps the original segment keys.
+
 Each interval describes one proportion under the dashboard's binomial assumptions. Comparing the bounds alone cannot establish that one plan improves retention.
 
 ## Save a report for offline review

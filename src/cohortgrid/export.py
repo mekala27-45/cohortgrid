@@ -4,6 +4,7 @@ import re
 from dataclasses import asdict
 
 from .html_report import render_intervals
+from .segment_labels import labeled_segments
 
 
 def to_dict(r):
@@ -37,7 +38,7 @@ _NOTE = "Completed periods only. Each interval assumes independent users with a 
 def _interval_rows(estimates):
     groups = [("Weighted", estimates.weighted)]
     groups.extend((f"Cohort {name}", periods) for name, periods in estimates.cohorts.items())
-    groups.extend((f"Segment {name}", periods) for name, periods in estimates.segments.items())
+    groups.extend((f"Segment {name}", periods) for name, periods in labeled_segments(estimates.segments))
     for group, periods in groups:
         for period, value in sorted(periods.items()):
             yield (
