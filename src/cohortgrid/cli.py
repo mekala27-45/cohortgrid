@@ -10,7 +10,7 @@ from .comparison_report import render_comparison
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
-from .period_changes import changes_csv, transitions_csv
+from .period_changes import changes_csv, paired_csv, transitions_csv
 from .sample import SAMPLE_END, sample_events
 from .store import RunStore, StoreError
 
@@ -45,8 +45,9 @@ def main(argv=None):
     for command in (demo, analyze):
         command.add_argument(
             "--format", default="markdown",
-            choices=["markdown", "html", "json", "changes-csv", "transitions-csv"],
-            help="Compare retention rates with changes-csv or paired activity with transitions-csv.",
+            choices=["markdown", "html", "json", "changes-csv", "transitions-csv", "paired-csv"],
+            help="Use changes-csv for rates, transitions-csv for activity counts, "
+                 "or paired-csv for matched changes with conservative 95%% bounds.",
         )
         command.add_argument(
             "--intervals", action="store_true",
@@ -72,7 +73,7 @@ def main(argv=None):
         return 0 if result["passed"] else 1
     if args.format.endswith("-csv") and args.intervals:
         parser.error(f"--intervals cannot be combined with --format {args.format}")
-    transitions = args.format == "transitions-csv"
+    transitions = args.format in {"transitions-csv", "paired-csv"}
     if args.cmd == "demo":
         events = sample_events()
         report = build(events, 0, args.grain, SAMPLE_END, 6, intervals=args.intervals,
@@ -97,7 +98,7 @@ def main(argv=None):
             print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
     exporters = {
         "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
-        "transitions-csv": transitions_csv,
+        "transitions-csv": transitions_csv, "paired-csv": paired_csv,
     }
     print(exporters[args.format](report), end="")
     return 0

@@ -77,6 +77,19 @@ PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-en
 
 In Python, pass `transitions=True` to `cohortgrid.cohorts.build`, then call `cohortgrid.period_changes.transitions_csv(report)`. This optional calculation keeps aggregate overlap counts in the report. Neither the report nor the CSV contains user identifiers. The original changes CSV keeps its existing columns.
 
+### How uncertain is the change for the same users?
+
+```bash
+PYTHONPATH=src python -m cohortgrid demo --format paired-csv
+PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-end 2026-02-12 --format paired-csv
+```
+
+The paired export keeps the transition counts and adds `within_change`, `lower_95` and `upper_95` as fractions. Multiply by 100 for percentage points. The demo's Week 1 to Week 2 change is (0 − 13) / 94, a decline of 13.83 percentage points. The conservative 95% interval runs from −26.42 to −1.03 percentage points. Users active in both weeks and those active in neither stay in the denominator. Unfinished pairs are omitted.
+
+In Python, use `paired_csv(report)` from `cohortgrid.period_changes` after building with `transitions=True`. For aggregate counts, call `cohortgrid.intervals.paired_interval(earlier_only=13, later_only=0, matched_eligible=94)`.
+
+Each user contributes one paired observation. The calculation assumes independent, identically distributed users and allows dependence between their two periods. It bounds the probabilities of activity only in the earlier period and only in the later period, then subtracts opposite endpoints. Each of four [one-sided Chernoff bounds](https://page.mi.fu-berlin.de/mulzer/notes/misc/chernoff.pdf) uses a tail budget of 0.0125. The union bound limits the total error for one fixed pair to 0.05. This can give wide intervals, especially for small groups. The bounds do not cover a whole table simultaneously, account for clustering across users, or establish causation.
+
 ## Quick start
 
 ```bash
@@ -194,7 +207,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 
 - `ingest.py` validates rows, parses dates, and removes exact duplicates.
 - `cohorts.py` assigns cohorts, builds the matrix, applies censoring, computes weighted and segment retention, and raises churn flags.
-- `period_changes.py` compares two cohort ages with `compare_periods(report, baseline, target)` and exports all available pairs with `changes_csv(report)`.
+- `period_changes.py` compares two cohort ages with `compare_periods(report, baseline, target)` and exports changes, transition counts and paired bounds for completed periods.
 - `store.py` records hash only run history in DuckDB with sqlite fallback.
 - `export.py` renders Markdown, HTML, and JSON from one report model.
 - `evaluate.py` checks labeled cases with hand worked expected values.
@@ -220,7 +233,6 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 ## Roadmap
 
 - Revenue and expansion retention beside user retention.
-- Uncertainty estimates for changes measured on the same users.
 - Schedule recurring comparisons and store their aggregate results.
 
 ## License
