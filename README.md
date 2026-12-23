@@ -79,12 +79,16 @@ In Python, pass `transitions=True` to `cohortgrid.cohorts.build`, then call `coh
 
 ### How uncertain is the change for the same users?
 
+On the [dashboard](https://mekala27-45.github.io/cohortgrid/#changes), choose **Week 1** and **Week 2** under **Retention change**. The interval appears below the four activity counts. **Paired CSV** downloads every completed comparison for the selected plan, grain and date. The following commands export the demo and a smaller example file.
+
 ```bash
 PYTHONPATH=src python -m cohortgrid demo --format paired-csv
 PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-end 2026-02-12 --format paired-csv
 ```
 
 The paired export keeps the transition counts and adds `within_change`, `lower_95` and `upper_95` as fractions. Multiply by 100 for percentage points. The demo's Week 1 to Week 2 change is (0 − 13) / 94, a decline of 13.83 percentage points. The conservative 95% interval runs from −26.42 to −1.03 percentage points. Users active in both weeks and those active in neither stay in the denominator. Unfinished pairs are omitted.
+
+The smaller file has 19 matched users and no switches between Weeks 1 and 2. The observed change is zero, but the interval still spans −20.60 to +20.60 percentage points.
 
 In Python, use `paired_csv(report)` from `cohortgrid.period_changes` after building with `transitions=True`. For aggregate counts, call `cohortgrid.intervals.paired_interval(earlier_only=13, later_only=0, matched_eligible=94)`.
 
