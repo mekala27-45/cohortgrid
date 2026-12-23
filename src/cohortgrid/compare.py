@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date
 
-from .cohorts import build
+from .cohorts import build, validate_periods
 from .models import Event
 
 
@@ -85,10 +85,7 @@ def compare(events: Iterable[Event], before: date, after: date, *,
     """Rebuild both snapshots independently from one source, including cutoff days."""
     if before >= after:
         raise ValueError("the first observation date must precede the second")
-    if grain not in ("weekly", "monthly"):
-        raise ValueError("grain must be weekly or monthly")
-    if type(max_periods) is not int or max_periods < 1:
-        raise ValueError("max_periods must be a positive integer")
+    validate_periods(grain, max_periods)
     source = [event for event in events if event.day <= after]
     old = _completed(source, before, grain, max_periods)
     new = _completed(source, after, grain, max_periods)

@@ -32,7 +32,7 @@ def main(argv=None):
     analyze = sub.add_parser("analyze")
     analyze.add_argument("path")
     analyze.add_argument("--observation-end")
-    analyze.add_argument("--store")
+    analyze.add_argument("--store", metavar="PATH", help="Append run history to a database.")
     comparison = sub.add_parser("compare", help="Explain retention changes between two dates.")
     source = comparison.add_mutually_exclusive_group(required=True)
     source.add_argument("path", nargs="?", help="One event file for both snapshots.")
@@ -88,12 +88,12 @@ def main(argv=None):
             analyze.error("--observation-end must be a valid ISO date")
         report = build(events, dup, args.grain, obs, 12, intervals=args.intervals,
                        transitions=transitions)
-        if args.store:
+        if args.store is not None:
             try:
                 with closing(RunStore(args.store)) as store:
                     run_hash = store.record(events, report)
             except StoreError as exc:
-                analyze.error(str(exc))
+                analyze.error(f"--store: {exc}")
             print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
     exporters = {
         "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
