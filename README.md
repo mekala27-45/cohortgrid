@@ -92,6 +92,12 @@ Use `--observation-end YYYY-MM-DD` for a historical snapshot. The cutoff include
 
 With `--store`, the run receipt goes to standard error so that you can redirect standard output to a JSON, HTML or Markdown file.
 
+New paths use DuckDB when installed and SQLite otherwise. An existing SQLite database keeps using SQLite regardless of its filename. An empty file starts a SQLite database. A failed DuckDB connection never triggers a retry with SQLite.
+
+The `runs` table can list `run_hash`, `grain`, `users`, `events` and `summary` in any order. Additional columns must allow nulls or supply defaults. Multiple snapshots of the same input share a hash, so keep `run_hash` non-unique. SQLite inserts abort on constraint conflicts even if the table specifies `REPLACE` or `IGNORE`.
+
+If the store cannot be opened or written, `analyze` exits with status 2 and prints no report or success receipt. Cohortgrid leaves historical rows as recorded.
+
 ## Compare two observation dates
 
 [Open the sample comparison](https://mekala27-45.github.io/cohortgrid/changes.html)
