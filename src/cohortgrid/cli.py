@@ -9,7 +9,7 @@ from .comparison_report import render_comparison
 from .evaluate import run_evaluation
 from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
-from .period_changes import changes_csv
+from .period_changes import changes_csv, transitions_csv
 from .sample import SAMPLE_END, sample_events
 from .store import RunStore
 
@@ -43,8 +43,9 @@ def main(argv=None):
     comparison.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
     for command in (demo, analyze):
         command.add_argument(
-            "--format", default="markdown", choices=["markdown", "html", "json", "changes-csv"],
-            help="Use changes-csv to compare cohort ages at one observation date.",
+            "--format", default="markdown",
+            choices=["markdown", "html", "json", "changes-csv", "transitions-csv"],
+            help="Compare retention rates with changes-csv or paired activity with transitions-csv.",
         )
         command.add_argument(
             "--intervals", action="store_true",
@@ -68,11 +69,13 @@ def main(argv=None):
         result = run_evaluation()
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["passed"] else 1
-    if args.format == "changes-csv" and args.intervals:
-        parser.error("--intervals cannot be combined with --format changes-csv")
+    if args.format.endswith("-csv") and args.intervals:
+        parser.error(f"--intervals cannot be combined with --format {args.format}")
+    transitions = args.format == "transitions-csv"
     if args.cmd == "demo":
         events = sample_events()
-        report = build(events, 0, args.grain, SAMPLE_END, 6, intervals=args.intervals)
+        report = build(events, 0, args.grain, SAMPLE_END, 6, intervals=args.intervals,
+                       transitions=transitions)
     else:
         try:
             events, dup = load(args.path)
@@ -82,7 +85,8 @@ def main(argv=None):
             obs = date.fromisoformat(args.observation_end) if args.observation_end is not None else None
         except ValueError:
             analyze.error("--observation-end must be a valid ISO date")
-        report = build(events, dup, args.grain, obs, 12, intervals=args.intervals)
+        report = build(events, dup, args.grain, obs, 12, intervals=args.intervals,
+                       transitions=transitions)
         if args.store:
             store = RunStore(args.store)
             try:
@@ -92,6 +96,7 @@ def main(argv=None):
                 store.close()
     exporters = {
         "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
+        "transitions-csv": transitions_csv,
     }
     print(exporters[args.format](report), end="")
     return 0

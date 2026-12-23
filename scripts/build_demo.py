@@ -19,13 +19,16 @@ END = SAMPLE_END
 
 
 def grid(events, grain, periods):
-    report = build(events, grain=grain, observation_end=END, max_periods=periods)
+    report = build(events, grain=grain, observation_end=END, max_periods=periods, transitions=True)
     rows = []
     for cell in report.cells:
         if cell.period_index == 0:
-            rows.append({"start": cell.cohort_start.isoformat(), "size": cell.size, "counts": []})
+            rows.append({"start": cell.cohort_start.isoformat(), "size": cell.size,
+                         "counts": [], "overlaps": {}})
         # build omits future cells and returns None for an unfinished period.
         rows[-1]["counts"].append(cell.retained)
+        if cell.period_index and cell.mature:
+            rows[-1]["overlaps"][cell.period_index] = report.overlaps[cell.cohort_start, cell.period_index]
     return rows
 
 

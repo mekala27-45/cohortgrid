@@ -46,7 +46,27 @@ window.COHORT_DATA = {
             18,
             15,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              29
+            ],
+            "2": [
+              22,
+              22
+            ],
+            "3": [
+              18,
+              18,
+              18
+            ],
+            "4": [
+              15,
+              15,
+              15,
+              15
+            ]
+          }
         },
         {
           "start": "2026-01-12",
@@ -57,7 +77,21 @@ window.COHORT_DATA = {
             24,
             22,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              26
+            ],
+            "2": [
+              24,
+              24
+            ],
+            "3": [
+              22,
+              22,
+              22
+            ]
+          }
         },
         {
           "start": "2026-01-19",
@@ -67,7 +101,16 @@ window.COHORT_DATA = {
             16,
             12,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              16
+            ],
+            "2": [
+              12,
+              12
+            ]
+          }
         },
         {
           "start": "2026-01-26",
@@ -76,7 +119,12 @@ window.COHORT_DATA = {
             18,
             16,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              16
+            ]
+          }
         },
         {
           "start": "2026-02-02",
@@ -84,14 +132,16 @@ window.COHORT_DATA = {
           "counts": [
             14,
             null
-          ]
+          ],
+          "overlaps": {}
         },
         {
           "start": "2026-02-09",
           "size": 10,
           "counts": [
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ],
       "free": [
@@ -105,7 +155,27 @@ window.COHORT_DATA = {
             18,
             15,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              29
+            ],
+            "2": [
+              22,
+              22
+            ],
+            "3": [
+              18,
+              18,
+              18
+            ],
+            "4": [
+              15,
+              15,
+              15,
+              15
+            ]
+          }
         },
         {
           "start": "2026-01-19",
@@ -115,7 +185,16 @@ window.COHORT_DATA = {
             16,
             12,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              16
+            ],
+            "2": [
+              12,
+              12
+            ]
+          }
         },
         {
           "start": "2026-02-02",
@@ -123,7 +202,8 @@ window.COHORT_DATA = {
           "counts": [
             14,
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ],
       "pro": [
@@ -136,7 +216,21 @@ window.COHORT_DATA = {
             24,
             22,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              26
+            ],
+            "2": [
+              24,
+              24
+            ],
+            "3": [
+              22,
+              22,
+              22
+            ]
+          }
         },
         {
           "start": "2026-01-26",
@@ -145,14 +239,20 @@ window.COHORT_DATA = {
             18,
             16,
             null
-          ]
+          ],
+          "overlaps": {
+            "1": [
+              16
+            ]
+          }
         },
         {
           "start": "2026-02-09",
           "size": 10,
           "counts": [
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ]
     },
@@ -164,14 +264,16 @@ window.COHORT_DATA = {
           "counts": [
             112,
             null
-          ]
+          ],
+          "overlaps": {}
         },
         {
           "start": "2026-02-01",
           "size": 24,
           "counts": [
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ],
       "free": [
@@ -181,14 +283,16 @@ window.COHORT_DATA = {
           "counts": [
             64,
             null
-          ]
+          ],
+          "overlaps": {}
         },
         {
           "start": "2026-02-01",
           "size": 14,
           "counts": [
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ],
       "pro": [
@@ -198,14 +302,16 @@ window.COHORT_DATA = {
           "counts": [
             48,
             null
-          ]
+          ],
+          "overlaps": {}
         },
         {
           "start": "2026-02-01",
           "size": 10,
           "counts": [
             null
-          ]
+          ],
+          "overlaps": {}
         }
       ]
     }

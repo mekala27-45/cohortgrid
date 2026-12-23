@@ -1,7 +1,8 @@
 "use strict";
 
 const data = window.COHORT_DATA;
-const { snapshot, interval, csv, addDays, comparePeriods, changesCsv } = window.CohortReplay;
+const { snapshot, interval, csv, addDays, comparePeriods, changesCsv,
+  periodTransitions, transitionsCsv } = window.CohortReplay;
 const get = id => document.getElementById(id);
 const slider = get("cutoff");
 const grid = get("grid");
@@ -106,6 +107,28 @@ function points(delta) {
   return (+amount > 0 ? "+" : "") + (+amount === 0 ? "0.00" : amount) + " pp";
 }
 
+function activityBreakdown(target) {
+  const counts = periodTransitions(view, baseline, target);
+  const groups = [
+    ["Both periods", counts.both, "both"],
+    [period(baseline) + " only", counts.earlier_only, "earlier"],
+    [period(target) + " only", counts.later_only, "later"],
+    ["Neither period", counts.neither, "neither"]
+  ];
+  const segments = groups.map(([, n, type]) =>
+    `<i class="${type}" style="width:${100 * n / counts.matched_eligible}%"></i>`);
+  const labels = groups.map(([name, n, type]) =>
+    `<div class="${type}"><dt>${name}</dt><dd>${n}</dd></div>`);
+  return `<div class="activity">
+    <div><h3>Activity across both periods</h3>
+    <button id="export-transitions" aria-label="Download activity counts for all completed pairs as CSV">Transitions CSV ↓</button></div>
+    <div class="activity-bar" aria-hidden="true">${segments.join("")}</div>
+    <dl>${labels.join("")}</dl>
+    <p>Each of the ${counts.matched_eligible} matched users counts once.
+      Activity in one period alone does not establish permanent churn.</p>
+  </div>`;
+}
+
 function renderChange() {
   const target = selected.index;
   const choices = view.totals.map(t => `<option value="${t.index}">${period(t.index)}</option>`);
@@ -149,7 +172,10 @@ function renderChange() {
         <div>Within matched cohorts <strong>${points(pair.within_change)}</strong></div>
         <p>pp = percentage points. Values round independently.</p>
       </div>
-    </div>`;
+    </div>
+    ${activityBreakdown(target)}`;
+  get("export-transitions").onclick = () =>
+    download("cohortgrid-transitions", transitionsCsv(data, grain, segment, cutoff));
 }
 
 function renderComparison() {

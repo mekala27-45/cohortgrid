@@ -44,3 +44,6 @@ class Report:
     flags: list[dict]
     cohort_sizes: dict[str, int] = field(default_factory=dict)
     intervals: Intervals | None = None
+    # (cohort start, completed target) -> counts active in both periods,
+    # indexed by the earlier period. No user identifiers leave build().
+    overlaps: dict[tuple[date, int], tuple[int, ...]] | None = None

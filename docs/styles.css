@@ -105,6 +105,21 @@ aside p {margin-top:9px}
 .effects div:first-child {font-weight:600;border-bottom:1px solid var(--edge);margin-bottom:4px}
 .effects div:first-child strong {font-size:20px;color:var(--purple)}
 .effects p {font-size:12px}
+.activity {margin-top:20px;border-top:1px solid var(--edge);padding-top:16px}
+.activity>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.activity h3 {margin:0;font-size:16px}
+.activity button {color:var(--purple);text-decoration:underline;text-underline-offset:4px;padding:5px 0}
+.activity .both {--fill:var(--purple)}
+.activity .earlier {--fill:#c65829}
+.activity .later {--fill:#147063}
+.activity .neither {--fill:#b7b2c2}
+.activity-bar {display:flex;height:14px;overflow:hidden;border-radius:4px;margin:11px 0 12px}
+.activity-bar i,.activity dt:before {background:var(--fill)}
+.activity dl {display:flex;gap:12px 4%;margin:0 0 8px;flex-wrap:wrap}
+.activity dl div {display:flex;align-items:baseline;gap:6px}
+.activity dt:before {content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px}
+.activity dd {font-weight:700;margin:0}
+.activity p {font-size:13px;color:var(--muted)}
 .compare {display:grid;grid-template-columns:1fr 1.75fr;gap:5%;align-items:center;padding:38px 2%}
 h2 {font-size:34px}
 .compare p {font-size:14px;margin:10px 0 16px}
@@ -137,6 +152,8 @@ footer a {white-space:nowrap}
   .heading {gap:16px}
 }
 @media(max-width:760px){
+  .activity dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:13px}
+  .activity dl div {flex-wrap:wrap;gap:0 6px}
   .breakdown,.change-head {display:block}
   .change-picker {margin-top:16px}
   .effects {border:0;border-top:1px solid var(--edge);margin-top:17px;padding:10px 0 0}

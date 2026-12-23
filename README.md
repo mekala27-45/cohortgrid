@@ -58,6 +58,25 @@ PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-en
 
 The CSV stores changes as fractions. Multiply by 100 for percentage points. Each row satisfies `weighted_change = mix_change + within_change` before rounding. If no cohort has completed both periods, the pair is omitted. A measured zero is included. The `--intervals` option covers individual rates and does not apply to these paired differences.
 
+### Who was active in both periods?
+
+If two of four users return each week, retention stays at 50% whether the same two return or one replaces another. The dashboard counts the overlap directly from activity events. In the example above, the 94 users who finished both weeks break down as follows.
+
+| Both weeks | Week 1 only | Week 2 only | Neither week |
+| ---: | ---: | ---: | ---: |
+| 58 | 13 | 0 | 23 |
+
+Each user counts once per pair. The four counts sum to `matched_eligible`. A zero means nobody in that group was observed. A pair with no completed cohorts is omitted. Missing one week does not imply permanent churn.
+
+Choose **Transitions CSV** below the comparison to export all completed pairs for the current selection. The command line produces the same counts.
+
+```bash
+PYTHONPATH=src python -m cohortgrid demo --format transitions-csv
+PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-end 2026-02-12 --format transitions-csv > transitions.csv
+```
+
+In Python, pass `transitions=True` to `cohortgrid.cohorts.build`, then call `cohortgrid.period_changes.transitions_csv(report)`. This optional calculation keeps aggregate overlap counts in the report. Neither the report nor the CSV contains user identifiers. The original changes CSV keeps its existing columns.
+
 ## Quick start
 
 ```bash

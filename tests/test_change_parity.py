@@ -10,14 +10,14 @@ from io import StringIO
 from itertools import product
 from pathlib import Path
 
-from cohortgrid.period_changes import changes_csv
+from cohortgrid.period_changes import changes_csv, transitions_csv
 from cohortgrid.cohorts import build
 from cohortgrid.sample import sample_events
 
 
 SCRIPT = """
 const assert = require("node:assert/strict");
-const { changesCsv, comparePeriods, snapshot } = require("./replay.js");
+const { changesCsv, comparePeriods, periodTransitions, snapshot, transitionsCsv } = require("./replay.js");
 global.window = {};
 require("./data.js");
 const data = window.COHORT_DATA;
@@ -26,9 +26,20 @@ for (const pair of [[0,0], [2,1], [-1,1], [0,"2"], [0.5,2]]) {
     assert.throws(() => comparePeriods(end, ...pair), RangeError);
 }
 assert.equal(comparePeriods(end, 1, 5), null);
+assert.equal(periodTransitions(end, 1, 5), null);
+assert.deepEqual(periodTransitions(end, 1, 2), {
+    baseline: 1, target: 2, matched_eligible: 94, both: 58, earlier_only: 13, later_only: 0, neither: 23
+});
+const altered = structuredClone(end);
+altered.rows[0].cells[2].overlap[1] -= 1;
+assert.equal(periodTransitions(altered, 1, 2).later_only, 1);
+for (const invalid of [-1, 0, 999, undefined]) {
+    altered.rows[0].cells[2].overlap[1] = invalid;
+    assert.throws(() => periodTransitions(altered, 1, 2), /Invalid activity overlap/);
+}
 assert.throws(() => changesCsv(data, "weekly", "invalid", data.end), RangeError);
 const cases = JSON.parse(require("fs").readFileSync(0, "utf8"));
-process.stdout.write(JSON.stringify(cases.map(args => changesCsv(data, ...args))));
+process.stdout.write(JSON.stringify(cases.map(args => [changesCsv(data, ...args), transitionsCsv(data, ...args)])));
 """
 
 
@@ -43,10 +54,12 @@ class ChangeParityTests(unittest.TestCase):
             encoding="utf-8", check=True, timeout=30,
         )
         events = sample_events()
-        for (grain, segment, cutoff), download in zip(cases, json.loads(result.stdout), strict=True):
+        for (grain, segment, cutoff), downloads in zip(cases, json.loads(result.stdout), strict=True):
             with self.subTest(grain=grain, segment=segment, cutoff=cutoff):
                 rows = [e for e in events if segment == "all" or e.segment == segment]
-                report = build(rows, grain=grain, observation_end=cutoff)
+                report = build(rows, grain=grain, observation_end=cutoff, transitions=True)
+                download, transitions = downloads
+                self.assertEqual(transitions.splitlines(), transitions_csv(report).splitlines())
                 expected = csv.DictReader(StringIO(changes_csv(report)))
                 actual = csv.DictReader(StringIO(download))
                 self.assertEqual(actual.fieldnames, expected.fieldnames)

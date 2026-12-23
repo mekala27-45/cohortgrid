@@ -56,7 +56,9 @@
           total.cohorts++;
           total.rate = total.retained / total.eligible;
         }
-        return { index, from, to, status, retained, rate: retained === null ? null : retained / size };
+        const overlap = status === "complete" && index ? source.overlaps?.[index] : undefined;
+        return { index, from, to, status, retained, overlap,
+          rate: retained === null ? null : retained / size };
       });
       rows.push({ start, size, cells });
     }
@@ -117,25 +119,59 @@
     };
   }
 
-  // Use the same column order and fractional units as the Python changes-csv export.
-  function changesCsv(data, grain, segment, cutoff) {
+  // The two marginal counts alone cannot tell us which users were active twice.
+  function periodTransitions(view, baseline, target) {
+    const pair = comparePeriods(view, baseline, target);
+    if (!pair) return null;
+    let both = 0;
+    for (const row of view.rows) {
+      const later = row.cells[target];
+      if (later.status !== "complete") continue;
+      const earlier = row.cells[baseline].retained;
+      const count = later.overlap?.[baseline];
+      if (!Number.isInteger(count) || count < Math.max(0, earlier + later.retained - row.size) ||
+          count > Math.min(earlier, later.retained)) {
+        throw new Error("Invalid activity overlap for " + row.start);
+      }
+      both += count;
+    }
+    const earlier_only = pair.matched_baseline_retained - both;
+    const later_only = pair.target_retained - both;
+    return {
+      baseline, target, matched_eligible: pair.matched_eligible, both, earlier_only, later_only,
+      neither: pair.matched_eligible - both - earlier_only - later_only
+    };
+  }
+
+  function pairsCsv(data, grain, segment, cutoff, compare, columns) {
     const current = snapshot(data, grain, segment, cutoff);
-    const columns = [
-      "baseline", "target", "baseline_eligible", "baseline_retained", "matched_eligible",
-      "matched_baseline_retained", "target_retained", "matched_cohorts",
-      "weighted_change", "mix_change", "within_change"
-    ];
     const lines = [["cutoff", "grain", ...columns].join(",")];
     for (const { index } of current.totals) {
       for (let earlier = 0; earlier < index; earlier++) {
-        const change = comparePeriods(current, earlier, index);
+        const change = compare(current, earlier, index);
         if (change) lines.push([cutoff, grain, ...columns.map(key => change[key])].join(","));
       }
     }
     return lines.join("\r\n") + "\r\n";
   }
 
-  const api = { snapshot, addDays, interval, csv, comparePeriods, changesCsv };
+  // Both downloads follow the column order of the corresponding Python exports.
+  function changesCsv(data, grain, segment, cutoff) {
+    return pairsCsv(data, grain, segment, cutoff, comparePeriods, [
+      "baseline", "target", "baseline_eligible", "baseline_retained", "matched_eligible",
+      "matched_baseline_retained", "target_retained", "matched_cohorts",
+      "weighted_change", "mix_change", "within_change"
+    ]);
+  }
+
+  function transitionsCsv(data, grain, segment, cutoff) {
+    return pairsCsv(data, grain, segment, cutoff, periodTransitions, [
+      "baseline", "target", "matched_eligible", "both", "earlier_only", "later_only", "neither"
+    ]);
+  }
+
+  const api = { snapshot, addDays, interval, csv, comparePeriods, changesCsv,
+    periodTransitions, transitionsCsv };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.CohortReplay = api;
 })();

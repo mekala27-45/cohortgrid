@@ -65,14 +65,19 @@ window.onload = () => {
         change(text);
       }
       assert(!get("export-changes").disabled, "change download available");
+      assert(get("export-transitions"), "paired activity download available");
+      const counts = () => [...doc.querySelectorAll(".activity dd")].map(el => el.textContent).join(",");
+      assert(counts() === "58,13,0,23", "paired counts for weeks one and two");
       assert(doc.documentElement.scrollWidth <= width, "change overflow at " + width);
       choose("baseline", 0);
+      assert(counts() === "58,36,0,0", "nonadjacent activity");
       change("126 / 126");
       change("94 / 94");
       choose("target", 3);
       change("+4.01 pp");
       choose("target", 5);
       change("No cohort has completed Week 5");
+      assert(!get("export-transitions") && !counts(), "no inferred activity for open weeks");
       get("reset").click();
       const first = cell("2026-01-05", 1);
       first.focus();

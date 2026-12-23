@@ -48,7 +48,7 @@ def _curves(cells, members, active, segment_of, intervals):
 
 
 def build(events, duplicates=0, grain="weekly", observation_end=None, max_periods=12,
-          signup_event="signup", *, intervals=False):
+          signup_event="signup", *, intervals=False, transitions=False):
     # Establish the observation window before assigning users, even when
     # a later signup would otherwise override their first activity.
     events = sorted(
@@ -81,6 +81,7 @@ def build(events, duplicates=0, grain="weekly", observation_end=None, max_period
 
     cells = []
     sizes = {}
+    overlaps = {} if transitions else None
     for start in sorted(members):
         cohort = label(start, grain)
         size = sum(members[start].values())
@@ -93,6 +94,14 @@ def build(events, duplicates=0, grain="weekly", observation_end=None, max_period
             retained = len(active.get((start, idx), ())) if mature else None
             rate = retained / size if mature else None
             cells.append(Cell(cohort, start, size, idx, retained, rate, mature))
+            if overlaps is not None and mature and idx:
+                # Intersect while we still know who was active. Marginal counts
+                # cannot distinguish the same two users from two replacements.
+                later = active.get((start, idx), set())
+                overlaps[start, idx] = tuple(
+                    len(later.intersection(active.get((start, earlier), ())))
+                    for earlier in range(idx)
+                )
     weighted, segments, estimates = _curves(cells, members, active, segment_of, intervals)
     flags=[]
     by_cohort=defaultdict(list)
@@ -117,4 +126,4 @@ def build(events, duplicates=0, grain="weekly", observation_end=None, max_period
                 "kind": "low_retention", "rate": round(last.rate, 4),
             })
     return Report(grain, obs, len(first), len(events), duplicates, cells, weighted,
-                  segments, flags, sizes, intervals=estimates)
+                  segments, flags, sizes, intervals=estimates, overlaps=overlaps)
