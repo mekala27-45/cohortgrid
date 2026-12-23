@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from contextlib import closing
 from datetime import date
 
 from .cohorts import build
@@ -11,7 +12,7 @@ from .export import to_html,to_json,to_markdown
 from .ingest import IngestError, load
 from .period_changes import changes_csv, transitions_csv
 from .sample import SAMPLE_END, sample_events
-from .store import RunStore
+from .store import RunStore, StoreError
 
 
 def _date(value):
@@ -88,12 +89,12 @@ def main(argv=None):
         report = build(events, dup, args.grain, obs, 12, intervals=args.intervals,
                        transitions=transitions)
         if args.store:
-            store = RunStore(args.store)
             try:
-                run_hash = store.record(events, report)
-                print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
-            finally:
-                store.close()
+                with closing(RunStore(args.store)) as store:
+                    run_hash = store.record(events, report)
+            except StoreError as exc:
+                analyze.error(str(exc))
+            print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
     exporters = {
         "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
         "transitions-csv": transitions_csv,
