@@ -18,16 +18,21 @@ class IngestTests(unittest.TestCase):
                 validate([real, {**real, "user_id": value}])
 
     def test_full_timestamp_is_checked_before_taking_its_local_date(self):
-        for suffix in ("garbage", "T25:00", "T10:09:00+24:00", "T12:00Zextra"):
+        for suffix in (
+            "garbage", "T25:00", "T10:09:00+24:00", "T12:00Zextra",
+            "T10:09+00:90", "T10:09-0360", "T10:09+10:00:60.5", "T1009-053099",
+        ):
             with self.subTest(suffix=suffix), self.assertRaisesRegex(IngestError, "row 1: invalid date"):
                 validate([{"user_id": 0, "timestamp": "2026-02-08" + suffix}])
 
         events, duplicates = validate(iter([
             {"user_id": 0, "timestamp": "2026-02-08T00:30:00+09:00"},
+            {"user_id": 0, "timestamp": "2026-02-08T00:30:00+0959"},
+            {"user_id": 0, "timestamp": "2026-02-08T00:30:00-03:59:59.5"},
             {"user_id": "0", "date": "2026-02-08T23:59:59.900-05:00"},
             {"user_id": "None", "day": "2026-02-08T10:00Z"},
         ]))
-        self.assertEqual(duplicates, 1)
+        self.assertEqual(duplicates, 3)
         self.assertEqual([e.user_id for e in events], ["0", "None"])
         self.assertEqual({e.day for e in events}, {date(2026, 2, 8)})
 
