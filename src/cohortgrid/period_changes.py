@@ -70,14 +70,37 @@ def compare_periods(report: Report, baseline: int, target: int) -> PeriodChange 
     return _compare(completed, baseline, target)
 
 
-def changes_csv(report: Report) -> str:
-    """Export every available pair by target period, then baseline period."""
+def _pair_csv(report, columns, row):
     output = StringIO(newline="")
     writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(["cutoff", "grain", *(field.name for field in fields(PeriodChange))])
+    writer.writerow(["cutoff", "grain", *columns])
     completed = _completed(report)
     for target in sorted(completed):
         for baseline in range(target):
             change = _compare(completed, baseline, target)
-            writer.writerow([report.observation_end.isoformat(), report.grain, *astuple(change)])
+            writer.writerow([report.observation_end.isoformat(), report.grain,
+                             *row(change, completed[target])])
     return output.getvalue()
+
+
+def changes_csv(report: Report) -> str:
+    """Export every available pair by target period, then baseline period."""
+    return _pair_csv(report, [f.name for f in fields(PeriodChange)], lambda c, _: astuple(c))
+
+
+def transitions_csv(report: Report) -> str:
+    """Count mutually exclusive activity states across matched, completed periods."""
+    if report.overlaps is None:
+        raise ValueError("build the report with transitions=True to measure joint activity")
+
+    def counts(change, matched):
+        a, b = change.baseline, change.target
+        both = sum(report.overlaps[start, b][a] for start in matched)
+        earlier_only = change.matched_baseline_retained - both
+        later_only = change.target_retained - both
+        neither = change.matched_eligible - both - earlier_only - later_only
+        return a, b, change.matched_eligible, both, earlier_only, later_only, neither
+
+    columns = ["baseline", "target", "matched_eligible", "both", "earlier_only",
+               "later_only", "neither"]
+    return _pair_csv(report, columns, counts)
