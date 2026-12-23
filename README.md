@@ -92,6 +92,10 @@ Use `--observation-end YYYY-MM-DD` for a historical snapshot. The cutoff include
 
 With `--store`, the run receipt goes to standard error so that you can redirect standard output to a JSON, HTML or Markdown file.
 
+Omit `--store` to skip run history. A blank path, for example from an empty shell variable, exits with status 2. Use `:memory:` for an explicitly temporary database.
+
+In Python, `build` and `compare` accept `grain="weekly"` or `grain="monthly"` and a positive integer `max_periods`. A limit of 1 keeps only the signup period. Both functions validate these settings before consuming the event stream, even for an empty snapshot.
+
 New paths use DuckDB when installed and SQLite otherwise. An existing SQLite database keeps using SQLite regardless of its filename. An empty file starts a SQLite database. A failed DuckDB connection never triggers a retry with SQLite.
 
 The `runs` table can list `run_hash`, `grain`, `users`, `events` and `summary` in any order. Additional columns must allow nulls or supply defaults. Multiple snapshots of the same input share a hash, so keep `run_hash` non-unique. SQLite inserts abort on constraint conflicts even if the table specifies `REPLACE` or `IGNORE`.

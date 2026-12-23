@@ -49,6 +49,8 @@ class RunStore:
 
     def __init__(self, path):
         self.path = str(path)
+        if not self.path.strip():
+            raise StoreError("run store path cannot be blank")
         driver = _driver(self.path)
         self.backend = "sqlite" if driver is sqlite3 else "duckdb"
         self._errors = (driver.Error, OSError)

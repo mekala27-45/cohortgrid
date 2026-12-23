@@ -48,8 +48,16 @@ def _curves(cells, members, active, segment_of, intervals):
     return weighted, segments, estimates
 
 
+def validate_periods(grain, max_periods):
+    if grain not in ("weekly", "monthly"):
+        raise ValueError("grain must be weekly or monthly")
+    if type(max_periods) is not int or max_periods < 1:
+        raise ValueError("max_periods must be a positive integer")
+
+
 def build(events, duplicates=0, grain="weekly", observation_end=None, max_periods=12,
           signup_event="signup", *, intervals=False, transitions=False):
+    validate_periods(grain, max_periods)
     # Establish the observation window before assigning users, even when
     # a later signup would otherwise override their first activity.
     events = sorted(
