@@ -4,6 +4,7 @@ import csv
 from dataclasses import astuple, dataclass, fields
 from io import StringIO
 
+from .intervals import paired_interval
 from .models import Report
 
 
@@ -88,8 +89,7 @@ def changes_csv(report: Report) -> str:
     return _pair_csv(report, [f.name for f in fields(PeriodChange)], lambda c, _: astuple(c))
 
 
-def transitions_csv(report: Report) -> str:
-    """Count mutually exclusive activity states across matched, completed periods."""
+def _transition_rows(report: Report, *, bounds: bool) -> str:
     if report.overlaps is None:
         raise ValueError("build the report with transitions=True to measure joint activity")
 
@@ -99,8 +99,24 @@ def transitions_csv(report: Report) -> str:
         earlier_only = change.matched_baseline_retained - both
         later_only = change.target_retained - both
         neither = change.matched_eligible - both - earlier_only - later_only
-        return a, b, change.matched_eligible, both, earlier_only, later_only, neither
+        row = a, b, change.matched_eligible, both, earlier_only, later_only, neither
+        if not bounds:
+            return row
+        interval = paired_interval(earlier_only, later_only, change.matched_eligible)
+        return (*row, interval.within_change, interval.lower, interval.upper)
 
     columns = ["baseline", "target", "matched_eligible", "both", "earlier_only",
                "later_only", "neither"]
+    if bounds:
+        columns += ["within_change", "lower_95", "upper_95"]
     return _pair_csv(report, columns, counts)
+
+
+def transitions_csv(report: Report) -> str:
+    """Count mutually exclusive activity states across matched, completed periods."""
+    return _transition_rows(report, bounds=False)
+
+
+def paired_csv(report: Report) -> str:
+    """Add a signed change and pointwise bounds to each completed pair."""
+    return _transition_rows(report, bounds=True)
