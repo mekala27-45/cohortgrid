@@ -1,3 +1,4 @@
+from calendar import monthrange
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from .intervals import estimate_curves
@@ -82,15 +83,16 @@ def build(events, duplicates=0, grain="weekly", observation_end=None, max_period
     cells = []
     sizes = {}
     overlaps = {} if transitions else None
+    # Test the cutoff itself. The next period can start beyond date.max.
+    closes_period = (obs.weekday() == 6 if grain == "weekly"
+                     else obs.day == monthrange(obs.year, obs.month)[1])
     for start in sorted(members):
         cohort = label(start, grain)
         size = sum(members[start].values())
         sizes[cohort] = size
-        for idx in range(max_periods):
-            if add_periods(start, idx, grain) > obs:
-                break
-            period_end = add_periods(start, idx + 1, grain) - timedelta(days=1)
-            mature = period_end <= obs
+        cutoff = period_index(start, obs, grain)
+        for idx in range(min(max_periods, cutoff + 1)):
+            mature = idx < cutoff or closes_period
             retained = len(active.get((start, idx), ())) if mature else None
             rate = retained / size if mature else None
             cells.append(Cell(cohort, start, size, idx, retained, rate, mature))

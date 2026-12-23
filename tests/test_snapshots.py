@@ -5,7 +5,7 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from cohortgrid.cli import main
@@ -16,6 +16,27 @@ from cohortgrid.store import RunStore, input_hash
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_last_calendar_month_closes_but_last_week_is_partial(self):
+        # 9999-12-31 is a Friday. Its Sunday lies outside date's range.
+        events = [Event("a", date.max)]
+        week = build(events, grain="weekly")
+        self.assertEqual(week.cohort_sizes, {"9999-12-27": 1})
+        self.assertEqual([c.rate for c in week.cells], [None])
+        month = build(events, grain="monthly")
+        self.assertEqual(month.weighted, {0: 1.0})
+
+    def test_only_the_cutoff_period_can_be_immature(self):
+        for grain, start, last_day in [
+            ("weekly", date.min, date(1, 1, 14)),
+            ("monthly", date(2024, 1, 31), date(2024, 2, 29)),
+            ("monthly", date(9999, 11, 30), date.max),
+        ]:
+            with self.subTest(grain=grain, start=start):
+                events = [Event("a", start), Event("a", last_day)]
+                before = build(events, grain=grain, observation_end=last_day - timedelta(days=1))
+                self.assertEqual([c.rate for c in before.cells], [1.0, None])
+                self.assertEqual(build(events, grain=grain).weighted, {0: 1.0, 1: 1.0})
+
     def test_later_signups_cannot_rewrite_a_snapshot(self):
         observed = [
             Event("a", date(2026, 1, 6), segment="free"),
