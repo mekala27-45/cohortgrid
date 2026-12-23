@@ -4,10 +4,11 @@ from html import escape
 from itertools import groupby
 
 from .models import Report
+from .segment_labels import labeled_segments
 
 
 def _groups(report: Report):
-    for name, curve in report.intervals.segments.items():
+    for name, curve in labeled_segments(report.intervals.segments):
         yield f"Segment · {name}", curve
     for cohort, cells in groupby(report.cells, key=lambda c: c.cohort):
         size = report.cohort_sizes[cohort]
