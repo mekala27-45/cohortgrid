@@ -59,3 +59,30 @@ class EventOrderTests(unittest.TestCase):
         self.assertEqual(store.record(events, report), digest)
         self.assertEqual(store.record(reversed(events), report), digest)
         self.assertEqual(store.count(), 2)
+
+    def test_field_separators_cannot_move_a_signup_between_cohorts_unnoticed(self):
+        def history(kind, segment):
+            return validate([
+                {"user_id": "u1", "date": "2026-01-05"},
+                {"user_id": "u1", "date": "2026-01-12", "event_type": kind, "segment": segment},
+            ])[0]
+
+        signup = history("signup", "trial|west")
+        activity = history("signup|trial", "west")
+        store = RunStore(":memory:")
+        self.addCleanup(store.close)
+        self.assertNotEqual(build(signup).cohort_sizes, build(activity).cohort_sizes)
+        first = store.record(signup, build(signup))
+        second = store.record(activity, build(activity))
+        self.assertNotEqual(first, second)
+        self.assertEqual(first, input_hash(reversed(signup)))
+        self.assertEqual(store.count(), 2)
+
+    def test_multiline_fields_cannot_turn_one_event_into_two(self):
+        day = date(2026, 1, 5)
+        separate = [Event("a", day, segment="free"), Event("b", day)]
+        multiline = [Event("a", day, segment="free\nb|2026-01-05|active|all")]
+        self.assertNotEqual(input_hash(multiline), input_hash(separate))
+        self.assertNotEqual(input_hash(multiline), input_hash([
+            Event("a", day, segment="free\\nb|2026-01-05|active|all")
+        ]))
