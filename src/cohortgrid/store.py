@@ -35,13 +35,23 @@ def _driver(path):
     return duckdb
 
 
+def _event_bytes(event):
+    fields = (str(event.user_id), str(event.day), str(event.event_type), str(event.segment))
+    if any("|" in field or "\n" in field for field in fields):
+        # JSON keeps embedded separators inside fields and escapes line breaks.
+        # The marker cannot start a UTF-8 row in the original receipt format.
+        return b"\xff" + json.dumps(fields, separators=(",", ":")).encode("ascii")
+    return "|".join(fields).encode("utf-8")
+
+
 def input_hash(events):
-    # The receipt identifies the source independently of the reporting options.
-    payload = "\n".join(
-        f"{e.user_id}|{e.day}|{e.event_type}|{e.segment}"
-        for e in sorted(events, key=event_order)
-    )
-    return hashlib.sha256(payload.encode()).hexdigest()
+    # Keep ordinary receipts stable without building a second copy of the input.
+    digest = hashlib.sha256()
+    for index, event in enumerate(sorted(events, key=event_order)):
+        if index:
+            digest.update(b"\n")
+        digest.update(_event_bytes(event))
+    return digest.hexdigest()
 
 
 class RunStore:
