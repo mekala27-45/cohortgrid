@@ -56,7 +56,7 @@ PYTHONPATH=src python -m cohortgrid demo --format changes-csv
 PYTHONPATH=src python -m cohortgrid analyze examples/events.csv --observation-end 2026-02-12 --format changes-csv > changes.csv
 ```
 
-The CSV stores changes as fractions. Multiply by 100 for percentage points. Each row satisfies `weighted_change = mix_change + within_change` before rounding. If no cohort has completed both periods, the pair is omitted. A measured zero is included. The `--intervals` option covers individual rates and does not apply to these paired differences.
+The CSV stores changes as fractions. Multiply by 100 for percentage points. Each row satisfies `weighted_change = mix_change + within_change` before rounding. Both the dashboard and the CLI subtract counts on a common denominator before dividing. A drop from 8 of 12 to 5 of 12 exports as `-0.25`, so filtering for a drop of at least 25 percentage points agrees with the churn flag. If no cohort has completed both periods, the pair is omitted. A measured zero is included. The `--intervals` option covers individual rates and does not apply to these paired differences.
 
 ### Who was active in both periods?
 

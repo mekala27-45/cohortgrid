@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import unittest
 from datetime import date, timedelta
+from fractions import Fraction
 from io import StringIO
 from itertools import product
 from pathlib import Path
@@ -64,8 +65,19 @@ class ChangeParityTests(unittest.TestCase):
                 actual = csv.DictReader(StringIO(download))
                 self.assertEqual(actual.fieldnames, expected.fieldnames)
                 for left, right in zip(expected, actual, strict=True):
+                    before = int(left["baseline_eligible"])
+                    after = int(left["matched_eligible"])
+                    baseline = Fraction(int(left["baseline_retained"]), before)
+                    matched = Fraction(int(left["matched_baseline_retained"]), after)
+                    target = Fraction(int(left["target_retained"]), after)
+                    changes = {
+                        "weighted_change": target - baseline,
+                        "mix_change": matched - baseline,
+                        "within_change": target - matched,
+                    }
                     for field, value in left.items():
-                        if field.endswith("_change"):
-                            self.assertAlmostEqual(float(value), float(right[field]))
+                        if field in changes:
+                            self.assertEqual(float(value), float(changes[field]))
+                            self.assertEqual(float(right[field]), float(changes[field]))
                         else:
                             self.assertEqual(value, right[field])
