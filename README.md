@@ -21,6 +21,7 @@ Retention tables often mix mature and immature cohorts, which makes recent cohor
 - Sharp drop and low retention churn flags with minimum cohort size guard.
 - Markdown, HTML, and JSON export with escaped HTML output.
 - DuckDB run store with sqlite fallback. Only an input hash and aggregate metrics persist, never raw user ids.
+- Repeatable comparisons with a fixed lookback and optional history in the same database.
 - Labeled evaluation covering exact matrix values, censoring, dedupe, weighted retention, and segment splits.
 - Interactive sample with daily replay, cohort details, plan comparisons and aggregate CSV export.
 
@@ -164,6 +165,37 @@ The earlier rate is a fraction. The contributions add to the change in the
 pooled rate before rounding. This describes a change in the observed counts.
 It cannot distinguish delayed ingestion from activity using only event dates.
 
+### Keep a comparison history
+
+For a weekly job, pass the last date covered by your event feed as `--after`.
+Use `--lookback-days 7` to compare that date with the same weekday one week
+earlier. For example, February 12 gives February 5 as the earlier cutoff.
+Both snapshots include their cutoff day. The lookback uses calendar days
+even with `--grain monthly`. Choose either `--before` or `--lookback-days`.
+
+```bash
+PYTHONPATH=src python -m cohortgrid compare --demo --after 2026-02-12 --lookback-days 7 --store runs.duckdb --format html > weekly-change.html
+```
+
+Each successful `--store` call appends one row to `comparisons`, including
+reruns and dates with no completed periods. The `runs` table still holds
+individual analyses. The receipt on standard error identifies the same
+normalized input as `analyze`, including events after the cutoff. Only
+events through each cutoff affect that snapshot.
+
+```sql
+SELECT before_date, after_date, grain, recorded_at, run_hash, summary
+FROM comparisons
+ORDER BY recorded_at DESC
+LIMIT 5
+```
+
+`recorded_at` is the UTC time of the save. The `summary` column contains
+the aggregate JSON report, including cohort dates and counts, regardless
+of the output format. User IDs, segment names and file paths stay out of
+the table. A failed write exits with code 2 and prints no report or receipt.
+Your scheduler supplies the cutoff and decides when to run the command.
+
 ## Confidence intervals
 
 Use `--intervals` with `demo` or `analyze` to see the counts behind each estimate.
@@ -239,7 +271,7 @@ Flags apply to cohorts of at least five users. A drop of 25 percentage points or
 ## Roadmap
 
 - Revenue and expansion retention beside user retention.
-- Schedule recurring comparisons and store their aggregate results.
+- Schedule recurring comparisons when a new batch completes.
 
 ## License
 

@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 
 from .cohorts import build
 from .compare import compare
@@ -25,6 +25,17 @@ def _date(value):
     return parsed
 
 
+def _save(parser, path, write, events, result):
+    if path is None:
+        return
+    try:
+        with closing(RunStore(path)) as store:
+            run_hash = write(store, events, result)
+    except StoreError as exc:
+        parser.error(f"--store: {exc}")
+    print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="cohortgrid")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -37,8 +48,12 @@ def main(argv=None):
     source = comparison.add_mutually_exclusive_group(required=True)
     source.add_argument("path", nargs="?", help="One event file for both snapshots.")
     source.add_argument("--demo", action="store_true", help=f"Use the sample through {SAMPLE_END}.")
-    comparison.add_argument("--before", required=True, type=_date, metavar="YYYY-MM-DD")
+    start = comparison.add_mutually_exclusive_group(required=True)
+    start.add_argument("--before", type=_date, metavar="YYYY-MM-DD")
+    start.add_argument("--lookback-days", type=int, metavar="N",
+                       help="Use the date N calendar days before --after.")
     comparison.add_argument("--after", required=True, type=_date, metavar="YYYY-MM-DD")
+    comparison.add_argument("--store", metavar="PATH", help="Append aggregate comparison history.")
     for command in (demo, analyze, comparison):
         command.add_argument("--grain", default="weekly", choices=["weekly", "monthly"])
     comparison.add_argument("--format", default="markdown", choices=["markdown", "html", "json"])
@@ -56,6 +71,10 @@ def main(argv=None):
     sub.add_parser("evaluate")
     args = parser.parse_args(argv)
     if args.cmd == "compare":
+        if args.lookback_days is not None:
+            if not 0 < args.lookback_days < args.after.toordinal():
+                comparison.error("--lookback-days must be positive and leave a valid start date")
+            args.before = args.after - timedelta(days=args.lookback_days)
         if args.before >= args.after:
             comparison.error("--before must be earlier than --after")
         if args.demo and args.after > SAMPLE_END:
@@ -65,6 +84,7 @@ def main(argv=None):
             result = compare(events, args.before, args.after, grain=args.grain)
         except (OSError, ValueError, OverflowError) as exc:
             comparison.error(str(exc))
+        _save(comparison, args.store, RunStore.record_comparison, events, result)
         print(render_comparison(result, args.format), end="")
         return 0
     if args.cmd == "evaluate":
@@ -89,13 +109,7 @@ def main(argv=None):
             analyze.error("--observation-end must be a valid ISO date")
         report = build(events, dup, args.grain, obs, 12, intervals=args.intervals,
                        transitions=transitions)
-        if args.store is not None:
-            try:
-                with closing(RunStore(args.store)) as store:
-                    run_hash = store.record(events, report)
-            except StoreError as exc:
-                analyze.error(f"--store: {exc}")
-            print(f"run_hash={run_hash} backend={store.backend}", file=sys.stderr)
+        _save(analyze, args.store, RunStore.record, events, report)
     exporters = {
         "markdown": to_markdown, "html": to_html, "json": to_json, "changes-csv": changes_csv,
         "transitions-csv": transitions_csv, "paired-csv": paired_csv,
