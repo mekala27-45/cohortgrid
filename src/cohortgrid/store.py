@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from datetime import datetime, timezone
 
 from .models import event_order
 
@@ -87,6 +88,30 @@ class RunStore:
         }, sort_keys=True)
         target = "INTO runs (run_hash, grain, users, events, summary) VALUES (?, ?, ?, ?, ?)"
         values = (h, report.grain, report.users, report.events, summary)
+        self._append(target, values, "runs")
+        return h
+
+    def record_comparison(self, events, result):
+        """Append the aggregate output of compare() with its full input receipt."""
+        h = input_hash(events)
+        summary = json.dumps(result, sort_keys=True, allow_nan=False)
+        try:
+            self.con.execute(
+                "CREATE TABLE IF NOT EXISTS comparisons (run_hash VARCHAR, grain VARCHAR, "
+                "before_date VARCHAR, after_date VARCHAR, recorded_at VARCHAR, summary VARCHAR)"
+            )
+        except self._errors as exc:
+            raise StoreError("cannot initialize comparisons table in run store") from exc
+        target = (
+            "INTO comparisons (run_hash, grain, before_date, after_date, recorded_at, summary) "
+            "VALUES (?, ?, ?, ?, ?, ?)"
+        )
+        values = (h, result["grain"], result["before"], result["after"],
+                  datetime.now(timezone.utc).isoformat(timespec="microseconds"), summary)
+        self._append(target, values, "comparisons")
+        return h
+
+    def _append(self, target, values, table):
         try:
             if self.backend == "sqlite":
                 # Override table-level REPLACE/IGNORE. A failed or skipped append
@@ -99,8 +124,7 @@ class RunStore:
                 self.con.execute("INSERT " + target, values)
                 self.con.commit()
         except self._errors as exc:
-            raise StoreError("cannot write run store. Check the runs table and write access") from exc
-        return h
+            raise StoreError(f"cannot write run store. Check the {table} table and write access") from exc
 
     def count(self):
         return self.con.execute("SELECT COUNT(*) FROM runs").fetchone()[0]

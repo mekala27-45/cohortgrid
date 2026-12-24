@@ -75,6 +75,34 @@ class ComparisonCommandTests(unittest.TestCase):
             self.assertIn("No completed periods", self.render(*args, "--format", fmt))
         self.assertEqual(json.loads(self.render(*args, "--format", "json"))["periods"], [])
 
+    def test_lookback_uses_calendar_days_even_for_monthly_cohorts(self):
+        for grain, before, after, days in (
+            ("weekly", "2026-02-01", "2026-02-12", "11"),
+            ("monthly", "2024-02-29", "2024-03-01", "1"),
+            ("weekly", "2025-12-31", "2026-01-07", "7"),
+        ):
+            args = ["--demo", "--grain", grain, "--after", after, "--format", "json"]
+            with self.subTest(after=after):
+                report = self.render(*args, "--lookback-days", days)
+                self.assertEqual(report, self.render(*args, "--before", before))
+                self.assertEqual(json.loads(report)["before"], before)
+
+    def test_invalid_lookbacks_fail_before_opening_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "runs.db"
+            args = ["compare", "--demo", "--after", "2026-02-12", "--store", str(path)]
+            for extra in ([], ["--lookback-days", "0"], ["--lookback-days", "-1"],
+                          ["--lookback-days", "1.5"], ["--lookback-days", "999999999999"],
+                          ["--lookback-days", "7", "--before", "2026-02-05"]):
+                out, err = io.StringIO(), io.StringIO()
+                with self.subTest(extra=extra), redirect_stdout(out), redirect_stderr(err):
+                    with self.assertRaises(SystemExit) as exc:
+                        main(args + extra)
+                    self.assertEqual(exc.exception.code, 2)
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertNotIn("run_hash=", err.getvalue())
+                    self.assertFalse(path.exists())
+
     def test_demo_cannot_count_unobserved_weeks_as_zero(self):
         for end in ("2026-02-13", "2026-05-31"):
             with self.subTest(end=end):
