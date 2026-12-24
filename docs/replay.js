@@ -97,7 +97,7 @@
   }
 
   // A cohort that completed the later period has also completed the earlier one.
-  // Recompute the earlier rate on just those cohorts before taking the difference.
+  // Subtract counts before division to keep exact drops consistent with paired counts.
   function comparePeriods(view, baseline, target) {
     if (!Number.isInteger(baseline) || !Number.isInteger(target) || baseline < 0 || baseline >= target) {
       throw new RangeError("Select an earlier baseline and a later target");
@@ -107,15 +107,17 @@
     const earlier = view.totals[baseline];
     const matched = view.rows.filter(row => row.cells[target].status === "complete");
     const previous = matched.reduce((sum, row) => sum + row.cells[baseline].retained, 0);
-    const rate = previous / later.eligible;
+    const changeFromBaseline = retained =>
+      (retained * earlier.eligible - earlier.retained * later.eligible) /
+      (later.eligible * earlier.eligible);
     return {
       baseline, target,
       baseline_eligible: earlier.eligible, baseline_retained: earlier.retained,
       matched_eligible: later.eligible, matched_baseline_retained: previous,
       target_retained: later.retained, matched_cohorts: matched.length,
-      weighted_change: later.rate - earlier.rate,
-      mix_change: rate - earlier.rate,
-      within_change: later.rate - rate
+      weighted_change: changeFromBaseline(later.retained),
+      mix_change: changeFromBaseline(previous),
+      within_change: (later.retained - previous) / later.eligible
     };
   }
 

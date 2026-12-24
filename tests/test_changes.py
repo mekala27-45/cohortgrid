@@ -6,7 +6,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from cohortgrid.period_changes import changes_csv, compare_periods
+from cohortgrid.period_changes import changes_csv, compare_periods, paired_csv
 from cohortgrid.cli import main
 from cohortgrid.cohorts import build
 from cohortgrid.models import Event
@@ -30,6 +30,26 @@ def cohort(week, size, returns):
 
 
 class PeriodChangeTests(unittest.TestCase):
+    def test_exact_drop_agrees_with_paired_counts_and_flag(self):
+        report = build(cohort(0, 12, {1: 8, 2: 5}), observation_end=date(2026, 1, 25),
+                       transitions=True)
+        change = compare_periods(report, 1, 2)
+        self.assertIn(2, [f["period_index"] for f in report.flags if f["kind"] == "sharp_drop"])
+        self.assertEqual(change.weighted_change, -0.25)
+        self.assertEqual(change.within_change, -0.25)
+        for export in (changes_csv, paired_csv):
+            row = next(r for r in csv.DictReader(StringIO(export(report)))
+                       if (r["baseline"], r["target"]) == ("1", "2"))
+            self.assertEqual(float(row["within_change"]), -0.25)
+
+    def test_exact_drop_due_to_mix_alone(self):
+        # P1 is 7/20 overall and 1/10 for the only cohort that finished P2.
+        events = cohort(0, 10, {1: 1, 2: 1}) + cohort(1, 10, {1: 6})
+        change = compare_periods(build(events, observation_end=date(2026, 1, 25)), 1, 2)
+        self.assertEqual(change.mix_change, -0.25)
+        self.assertEqual(change.weighted_change, -0.25)
+        self.assertEqual(change.within_change, 0)
+
     def test_flat_weighted_rate_can_hide_a_drop(self):
         events = cohort(0, 4, {1: 3, 2: 2}) + cohort(1, 2, {})
         report = build(events, observation_end=date(2026, 1, 25))

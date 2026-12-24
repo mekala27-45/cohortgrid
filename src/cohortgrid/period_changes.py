@@ -43,9 +43,13 @@ def _compare(completed, baseline, target):
     matched_eligible = sum(cell.size for cell in later.values())
     matched_retained = sum(earlier[start].retained for start in later)
     target_retained = sum(cell.retained for cell in later.values())
-    baseline_rate = baseline_retained / baseline_eligible
-    matched_rate = matched_retained / matched_eligible
-    target_rate = target_retained / matched_eligible
+
+    def change_from_baseline(retained):
+        # Subtract counts on a common denominator before rounding. Subtracting
+        # the rates 5/12 and 8/12 would miss an exact 25 percentage point drop.
+        numerator = retained * baseline_eligible - baseline_retained * matched_eligible
+        return numerator / (matched_eligible * baseline_eligible)
+
     return PeriodChange(
         baseline=baseline,
         target=target,
@@ -55,9 +59,9 @@ def _compare(completed, baseline, target):
         matched_baseline_retained=matched_retained,
         target_retained=target_retained,
         matched_cohorts=len(later),
-        weighted_change=target_rate - baseline_rate,
-        mix_change=matched_rate - baseline_rate,
-        within_change=target_rate - matched_rate,
+        weighted_change=change_from_baseline(target_retained),
+        mix_change=change_from_baseline(matched_retained),
+        within_change=(target_retained - matched_retained) / matched_eligible,
     )
 
 
